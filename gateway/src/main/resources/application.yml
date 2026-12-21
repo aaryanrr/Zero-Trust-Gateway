@@ -39,6 +39,46 @@ waf:
   # Only these peers may set the client IP through X-Forwarded-For. Put your nginx here.
   # Comma-separated in the env var: WAF_TRUSTED_PROXIES=127.0.0.1,::1,10.0.0.0/24
   trusted-proxies: ${WAF_TRUSTED_PROXIES:127.0.0.1,::1}
+  # 1 = fewest false positives ... 4 = strictest. Raise it once PL1 runs clean in DETECT mode.
+  paranoia-level: ${WAF_PARANOIA_LEVEL:1}
+  # Rule scores: CRITICAL 5, ERROR 4, WARNING 3, NOTICE 2. A request at or above this is an attack.
+  anomaly-threshold: ${WAF_ANOMALY_THRESHOLD:5}
+  # Bodies are buffered for inspection; anything larger gets 413 (also in DETECT mode).
+  max-body-bytes: ${WAF_MAX_BODY_BYTES:1048576}
+  protocol:
+    allowed-methods: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]
+    allowed-content-types:
+      - application/json
+      - application/x-www-form-urlencoded
+      - multipart/form-data
+      - text/plain
+      - application/xml
+      - text/xml
+    allowed-charsets: [utf-8, us-ascii, iso-8859-1]
+    # Host header values to accept (no port). Empty accepts any; set it to your domain(s).
+    allowed-hosts: []
+    max-uri-length: 4096
+    max-headers: 100
+    max-ranges: 5
+  # Per-route overrides, by route id: mode, paranoia-level, anomaly-threshold.
+  routes: {}
+  #   protected-api:
+  #     mode: BLOCK
+  # Switch rules off where they cause false positives, as narrowly as you can.
+  exclusions: []
+  #   - rule-ids: [150130]
+  #     path-prefix: /api/v1/supplements/reviews
+  #     targets: ["ARGS:review"]
+  rules:
+    # Your own rule files or directories of *.yml files (same format as the built-in rules).
+    extra-locations: []
+    disabled-ids: []
+  events:
+    redis-stream:
+      # The admin panel reads events from here. If Redis is down, events still go to the log.
+      enabled: ${WAF_EVENTS_REDIS_ENABLED:true}
+      key: waf:events
+      max-length: 100000
 
 # Actuator runs on its own port bound to loopback, so it is never reachable through the WAF port.
 management:

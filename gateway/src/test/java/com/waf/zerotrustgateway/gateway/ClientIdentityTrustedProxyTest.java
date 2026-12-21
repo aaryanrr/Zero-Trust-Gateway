@@ -23,6 +23,7 @@ class ClientIdentityTrustedProxyTest {
         registry.add("WAF_UPSTREAM_URI", UPSTREAM::uri);
         registry.add("waf.trusted-proxies", () -> "127.0.0.1");
         registry.add("management.server.port", () -> "0");
+        registry.add("waf.events.redis-stream.enabled", () -> "false");
     }
 
     @AfterAll

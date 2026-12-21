@@ -23,6 +23,7 @@ class ClientIdentityUntrustedPeerTest {
         registry.add("WAF_UPSTREAM_URI", UPSTREAM::uri);
         registry.add("waf.trusted-proxies", () -> "");
         registry.add("management.server.port", () -> "0");
+        registry.add("waf.events.redis-stream.enabled", () -> "false");
     }
 
     @AfterAll

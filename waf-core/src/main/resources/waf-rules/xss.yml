@@ -1,0 +1,85 @@
+# Cross-site scripting (150xxx). The decode chain mirrors what a browser undoes: percent and
+# HTML entities, JavaScript escapes, full-width Unicode, nulls and comments.
+rules:
+  - id: 150100
+    name: XSS - script tag
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)<\s*/?\s*script\b'
+
+  - id: 150110
+    name: XSS - event handler inside a tag
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)<[a-z!][^>]*?[\s"''`/;]on[a-z]{3,40}\s*='
+
+  - id: 150111
+    name: XSS - attribute breakout into an event handler
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)["''`]\s*/?\s*on[a-z]{3,40}\s*='
+
+  - id: 150120
+    name: XSS - javascript or vbscript URI
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:referer"]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)(?:^|[\s"''`=(<,;:])(?:j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t|livescript)\s*:\s*(?:[\w$.\[\]]+\s*[(=`]|//|/\*|\(|`|\[|\{|''|"|%|&#|\\x|\\u)'
+
+  - id: 150121
+    name: XSS - executable data URI
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeWhitespace]
+    regex: '(?i)\bdata:(?:text/html|text/xml|image/svg\+xml|application/(?:x-)?(?:javascript|ecmascript|xhtml\+xml))'
+
+  - id: 150130
+    name: XSS - dangerous HTML element
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)<\s*(?:iframe|frame|frameset|object|embed|applet|svg|math|base|meta|link|isindex|xml|xss|template|style|form|marquee|bgsound|layer|ilayer|import|portal)\b'
+
+  - id: 150140
+    name: XSS - JavaScript sink or DOM access
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:referer"]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)(?:\bdocument\s*\.\s*(?:cookie|domain|write(?:ln)?)\b|\bwindow\s*\.\s*(?:location|open|name)\b|\.\s*(?:inner|outer)html\s*=|\beval\s*\(\s*(?:atob|unescape|decodeuri(?:component)?|string\s*\.\s*fromcharcode|[''"`]|location|name|document|window|this)|\bset(?:timeout|interval)\s*\(\s*[''"`]|\bnew\s+function\s*\(|\bstring\s*\.\s*fromcharcode\s*\(|\bimport\s*\(\s*[''"`](?:https?:)?//|\b(?:top|self|parent|frames|globalthis|window|document)\s*\[\s*[''"`])'
+    prefilter: ["document", "window", "html", "eval", "set", "function", "fromcharcode", "import", "top", "self", "parent", "frames", "globalthis"]
+
+  - id: 150141
+    name: XSS - alert/prompt/confirm call
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)(?:^|[^\w.$])(?:alert|prompt|confirm)(?:\(\s*(?:\d|[''"`/]|document\b|window\b|this\b|location\b|top\b)|`)'
+
+  - id: 150150
+    name: XSS - CSS expression or binding (paranoia 2)
+    category: XSS
+    severity: WARNING
+    paranoia: 2
+    targets: [ARGS, COOKIES]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)(?:\bexpression\s*\(|-moz-binding\s*:|\bbehavior\s*:\s*url|@import\b)'
+
+  - id: 150160
+    name: XSS - HTML tag with a URL-bearing attribute (paranoia 2)
+    category: XSS
+    severity: WARNING
+    paranoia: 2
+    targets: [ARGS, COOKIES]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    regex: '(?i)<\s*[a-z][a-z0-9]*\b[^<>]*\b(?:src|href|action|formaction|xlink:href|style|srcdoc)\s*='

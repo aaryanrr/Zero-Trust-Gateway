@@ -1,0 +1,18 @@
+# NoSQL injection (141xxx), mainly MongoDB operator injection.
+rules:
+  - id: 141100
+    name: NoSQL injection - query operator in parameter name
+    category: NOSQLI
+    severity: CRITICAL
+    targets: [ARGS_NAMES]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)(?:^|[\[.])\$(?:ne|eq|gt|gte|lt|lte|in|nin|regex|where|exists|expr|or|and|not|nor|elemmatch|all|size|type|mod|text|jsonschema|function|accumulator|lookup|unionwith|merge|out)(?:\]|$|\.)'
+
+  - id: 141110
+    name: NoSQL injection - JavaScript in a query value
+    category: NOSQLI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:\$where\s*["'']?\s*:|\bthis\s*\.\s*\w+\s*(?:==|!=|\.match\s*\()|;\s*return\s+(?:true|1)\b|\bdb\s*\.\s*(?:getcollection\s*\(|\w+\s*\.\s*(?:find|drop|insert|remove|update(?:one|many)?)\s*\()|[''"]\s*(?:\|\||&&)\s*[''"]?\s*\d*\s*[''"]?\s*(?:==|!=)|\bsleep\s*\(\s*\d+\s*\)\s*(?:;|\|\|))'
+    prefilter: ["$where", "this", "return", "db", "sleep", "||", "&&"]

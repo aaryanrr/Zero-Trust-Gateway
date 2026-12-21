@@ -1,0 +1,51 @@
+# Path traversal and local file inclusion (120xxx).
+rules:
+  - id: 120100
+    name: Path traversal - dot-dot segment
+    category: PATH_TRAVERSAL
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, FILES]
+    transforms: [urlDecodeRepeated, unicodeNormalize, removeNulls]
+    regex: '(?:(?:^|[\\/])\.\.+[\\/]|[\\/]\.\.+$)'
+
+  - id: 120101
+    name: Path traversal - encoded or overlong dot/slash
+    category: PATH_TRAVERSAL
+    severity: CRITICAL
+    # Values are decoded once, so a still-encoded overlong sequence in ARGS was double-encoded.
+    targets: [REQUEST_URI_RAW, ARGS, COOKIES]
+    regex: '(?i)(?:%c0%ae|%e0%80%ae|%c0%2e|%c0%af|%e0%80%af|%c1%9c|%c1%1c|%c0%9v|%c0%qf|%u002e|%u2215|%u2216|%uff0e|%e2%80%a4|(?:\.|%2e|%252e){2}(?:/|\\|%2f|%5c|%252f|%255c))'
+    prefilter: ["%c0", "%c1", "%e0", "%e2", "%u", "..", "%2e", "%252e"]
+
+  - id: 120110
+    name: Local file inclusion - sensitive OS file
+    category: PATH_TRAVERSAL
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, FILES]
+    transforms: [urlDecodeRepeated, unicodeNormalize, removeNulls, normalizePath, lowercase]
+    regex: '(?:^|[/\\]|[a-z]:)(?:etc/(?:passwd|shadow|group|hosts|sudoers|issue|crontab|hostname|resolv\.conf|master\.passwd)\b|proc/(?:self|\d+|thread-self)/|(?:windows|winnt)/(?:win\.ini|system\.ini|system32|repair)\b|boot\.ini\b|var/log/|\.ssh/(?:id_[a-z0-9]+|authorized_keys|known_hosts)\b|\.aws/credentials\b|\.kube/config\b|\.docker/config\.json\b)'
+
+  - id: 120111
+    name: Local file inclusion - hidden or configuration file
+    category: PATH_TRAVERSAL
+    severity: CRITICAL
+    targets: [ARGS, PATH, FILES]
+    transforms: [urlDecodeRepeated, unicodeNormalize, removeNulls, normalizePath, lowercase]
+    regex: '(?:^|/)(?:\.(?:env|git|svn|hg|bzr|htaccess|htpasswd|ds_store|npmrc|pypirc|bash_history|zsh_history|mysql_history|docker|dockerenv)|web\.config|wp-config\.php|application\.(?:properties|ya?ml))(?:[/.]|$)'
+
+  - id: 120120
+    name: Path traversal - backup or archive file probe (paranoia 2)
+    category: PATH_TRAVERSAL
+    severity: WARNING
+    paranoia: 2
+    targets: [PATH]
+    transforms: [urlDecodeRepeated, lowercase]
+    regex: '\.(?:bak|old|orig|swp|save|backup|sql|tar\.gz|tgz|7z|rar|dump)$'
+
+  - id: 120130
+    name: Null byte in a parameter (truncation attack)
+    category: PATH_TRAVERSAL
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, FILES]
+    transforms: [urlDecodeRepeated]
+    regex: '\x00'

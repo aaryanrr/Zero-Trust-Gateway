@@ -8,7 +8,8 @@ import reactor.netty.http.server.HttpServer;
 
 /**
  * A tiny backend that answers every request with the headers it received, one
- * {@code lower-case-name=value} per line (repeated headers joined with " | ").
+ * {@code lower-case-name=value} per line (repeated headers joined with " | "), then the request
+ * body as {@code @body=...} (newlines escaped as \n).
  */
 final class EchoUpstream implements AutoCloseable {
 
@@ -18,17 +19,21 @@ final class EchoUpstream implements AutoCloseable {
         server = HttpServer.create()
                 .host("127.0.0.1")
                 .port(0)
-                .route(routes -> routes.route(request -> true, (request, response) -> {
-                    Map<String, String> headers = new TreeMap<>();
-                    request.requestHeaders().forEach(entry -> headers.merge(
-                            entry.getKey().toLowerCase(), entry.getValue(), (a, b) -> a + " | " + b));
-                    String body = headers.entrySet().stream()
-                            .map(e -> e.getKey() + "=" + e.getValue())
-                            .collect(Collectors.joining("\n"));
-                    return response
-                            .header("X-Request-Id", "upstream-must-not-win")
-                            .sendString(reactor.core.publisher.Mono.just(body));
-                }))
+                .route(routes -> routes.route(request -> true, (request, response) -> request.receive()
+                        .aggregate().asString().defaultIfEmpty("")
+                        .flatMap(requestBody -> {
+                            Map<String, String> headers = new TreeMap<>();
+                            request.requestHeaders().forEach(entry -> headers.merge(
+                                    entry.getKey().toLowerCase(), entry.getValue(), (a, b) -> a + " | " + b));
+                            String body = headers.entrySet().stream()
+                                    .map(e -> e.getKey() + "=" + e.getValue())
+                                    .collect(Collectors.joining("\n"))
+                                    + "\n@body=" + requestBody.replace("\n", "\\n");
+                            return response
+                                    .header("X-Request-Id", "upstream-must-not-win")
+                                    .sendString(reactor.core.publisher.Mono.just(body))
+                                    .then();
+                        })))
                 .bindNow();
     }
 

@@ -1,0 +1,95 @@
+# Remote code and command execution (130xxx).
+rules:
+  - id: 130100
+    name: Command injection - chained shell command
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    # No compressWhitespace: a newline is itself a command separator.
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, shellUnquote]
+    regex: '(?:[;|&\n\r`]|\$\(|&&|\|\|)[ \t]*(?:cat|tac|nl|ls|id|whoami|uname|hostname|pwd|ps|netstat|ifconfig|ipconfig|wget|curl|nc|ncat|netcat|socat|telnet|ssh|scp|tftp|bash|sh|zsh|ksh|csh|dash|busybox|python[23]?|perl|ruby|php|node|lua|nslookup|dig|ping|traceroute|chmod|chown|rm|mv|cp|mkdir|echo|printf|base64|xxd|sleep|pkill|killall|crontab|sudo|su|useradd|usermod|passwd|printenv|nohup|gzip|unzip|gcc|xargs|awk|sed|grep|tee|mkfifo|mknod|powershell|pwsh|cmd|certutil|bitsadmin|mshta|rundll32|regsvr32|wmic|systeminfo|tasklist|env)(?:[ \t]+(?:-{1,2}[a-z0-9]|[/~.]|\$[a-z{(]|\d|[a-z][a-z0-9+.-]*://|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b|[|><])|[ \t]*$|[ \t]*[|`)><\n\r]|/)'
+
+  - id: 130101
+    name: Command injection - chained command that is also an English word
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, shellUnquote]
+    regex: '(?:[;|&\n\r`]|\$\(|&&|\|\|)[ \t]*(?:more|less|head|tail|find|type|del|net|host|kill|timeout|touch|export|fetch|ftp|tar|dir|od)[ \t]+(?:-{1,2}[a-z]|/[a-z]|~/|\$[a-z{(])'
+
+  - id: 130110
+    name: Command injection - command substitution $( ... )
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, shellUnquote]
+    regex: '\$\(\s*(?:cat|tac|nl|ls|id|whoami|uname|hostname|pwd|ps|netstat|ifconfig|ipconfig|wget|curl|nc|ncat|netcat|socat|telnet|ssh|scp|tftp|bash|sh|zsh|ksh|csh|dash|busybox|python[23]?|perl|ruby|php|node|lua|nslookup|dig|ping|traceroute|chmod|chown|rm|mv|cp|mkdir|echo|printf|base64|xxd|sleep|pkill|killall|crontab|sudo|su|useradd|usermod|passwd|printenv|nohup|gzip|unzip|gcc|xargs|awk|sed|grep|tee|mkfifo|mknod|powershell|pwsh|cmd|certutil|bitsadmin|mshta|rundll32|regsvr32|wmic|systeminfo|tasklist|env|more|less|head|tail|find|type|del|net|host|kill|timeout|touch|export|fetch|ftp|tar|dir|od)\b'
+
+  - id: 130111
+    name: Command injection - backtick substitution
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, shellUnquote]
+    regex: '`\s*(?:cat|tac|nl|ls|id|whoami|uname|hostname|pwd|ps|netstat|ifconfig|ipconfig|wget|curl|nc|ncat|netcat|socat|telnet|ssh|scp|tftp|bash|sh|zsh|ksh|csh|dash|busybox|python[23]?|perl|ruby|php|node|lua|nslookup|dig|ping|traceroute|chmod|chown|rm|mv|cp|mkdir|echo|printf|base64|xxd|sleep|pkill|killall|crontab|sudo|su|useradd|usermod|passwd|printenv|nohup|gzip|unzip|gcc|xargs|awk|sed|grep|tee|mkfifo|mknod|powershell|pwsh|cmd|certutil|bitsadmin|mshta|rundll32|regsvr32|wmic|systeminfo|tasklist|env)(?:\s[^`]*)?`'
+
+  - id: 130120
+    name: Command injection - IFS or brace expansion evasion
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:user-agent"]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, shellUnquote]
+    regex: '(?:\$\{?ifs\b\}?|\$\{(?:path|home|shell|pwd):?[^}]*\}|\{(?:cat|ls|id|wget|curl|nc|bash|sh|ping|whoami),[^}]+\})'
+
+  - id: 130130
+    name: Command injection - shell path or reverse shell
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, shellUnquote]
+    regex: '(?:/bin/(?:ba|z|k|c|da|tc)?sh\b|/usr/bin/(?:env|python[23]?|perl|ruby|php|nc|ncat|wget|curl|bash|id|whoami)\b|/bin/(?:cat|ls|nc|id|busybox|uname)\b|/dev/(?:tcp|udp)/|\bbash\s+-[ci]\b|\bsh\s+-c\b|\bnc(?:at)?\s+(?:-[a-z]+\s+)*[\w.-]+\s+\d+\s+-[a-z]*e\b|\bnc(?:at)?\s+-[a-z]*e\s|\bmkfifo\s|\bpython[23]?\s+-c\b|\bperl\s+-e\b|\bruby\s+-e\b|\bphp\s+-r\b|\bsocat\s+(?:tcp|exec|-)|\bcmd(?:\.exe)?\s+/[ck]\b|\bpowershell(?:\.exe)?\s+(?:-[a-z]+|iex)\b|\biex\s*\(|\binvoke-expression\b|\bcertutil(?:\.exe)?\s+-urlcache|\bdownloadstring\s*\()'
+    prefilter: ["/bin/", "/dev/", "sh", "nc", "mkfifo", "python", "perl", "ruby", "php", "socat", "cmd", "powershell", "iex", "invoke-expression", "certutil", "downloadstring"]
+
+  - id: 130140
+    name: Code injection - PHP
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, FILES_CONTENT, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, removeComments, lowercase]
+    regex: '(?:<\?(?:php\b|=)|\b(?:system|exec|passthru|shell_exec|popen|proc_open|pcntl_exec|assert|create_function|call_user_func(?:_array)?|preg_replace|base64_decode|gzinflate|str_rot13|phpinfo|file_get_contents|file_put_contents|fopen|readfile|include|require)(?:_once)?\s*\(\s*[''"$(]|\$_(?:get|post|request|cookie|server|files|env)\s*\[)'
+    prefilter: ["<?", "system", "exec", "passthru", "popen", "proc_open", "assert", "create_function", "call_user_func", "preg_replace", "base64_decode", "gzinflate", "str_rot13", "phpinfo", "file_get_contents", "file_put_contents", "fopen", "readfile", "include", "require", "$_"]
+
+  - id: 130150
+    name: Code injection - Java reflection or OGNL
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, HEADERS]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:\bruntime\s*\.\s*getruntime\s*\(|\bprocessbuilder\s*\(|\bjava\.lang\.(?:runtime|processbuilder|reflect)\b|\bclass\.forname\s*\(|\bgetclass\s*\(\s*\)\s*\.\s*(?:forname|getclassloader)|@java\.lang\.|#_memberaccess|#context\[|\bognl\.ognlcontext|\.getruntime\(\)\.exec)'
+    prefilter: ["runtime", "processbuilder", "java.lang.", "forname", "getclass", "_memberaccess", "#context", "ognl"]
+
+  - id: 130160
+    name: Code injection - Node.js
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, jsDecode, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:\brequire\s*\(\s*[''"`]child_process|\bchild_process\b\s*[.)\]]|\bprocess\s*\.\s*(?:mainmodule|binding)\b|\bglobal\s*\.\s*process\b|\bprocess\s*\.\s*env\s*\.)'
+    prefilter: ["process"]
+
+  - id: 130170
+    name: Code injection - Python
+    category: RCE
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:__import__\s*\(\s*[''"](?:os|subprocess|pty|socket)|\bos\s*\.\s*(?:system|popen|exec[lv]p?e?)\s*\(|\bsubprocess\s*\.\s*(?:popen|call|run|check_output)\s*\(|\bpickle\s*\.\s*loads\s*\(|\bpty\s*\.\s*spawn\s*\()'
+    prefilter: ["__import__", "os", "subprocess", "pickle", "pty"]
+
+  - id: 130180
+    name: Shellshock (CVE-2014-6271)
+    category: RCE
+    severity: CRITICAL
+    targets: [HEADERS, ARGS, COOKIES]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '\(\s*\)\s*\{\s*:?\s*;?\s*\}\s*;'

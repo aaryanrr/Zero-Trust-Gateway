@@ -1,0 +1,26 @@
+# Server-side request forgery (131xxx): URLs aimed at the server's own network.
+rules:
+  - id: 131100
+    name: SSRF - cloud metadata endpoint
+    category: SSRF
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, lowercase]
+    regex: '(?:169\.254\.169\.254|169\.254\.170\.2|\[?fd00:ec2::254|metadata\.google\.internal|metadata\.azure\.com|100\.100\.100\.200|\binstance-data\b|/latest/(?:meta-data|user-data|api/token)|/computemetadata/v1|/metadata/instance\b)'
+    prefilter: ["169.254.", "fd00:ec2", "metadata", "100.100.100.200", "instance-data", "/latest/"]
+
+  - id: 131110
+    name: SSRF - URL to loopback or an obfuscated IP
+    category: SSRF
+    severity: CRITICAL
+    targets: [ARGS, COOKIES]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, trim, lowercase]
+    regex: '^(?:[a-z][a-z0-9+.-]*:)?//(?:[^/?#@]*@)?\[?(?:localhost|127(?:\.\d{1,3}){1,3}|0(?:\.0){0,3}|0x[0-9a-f]+(?:\.[0-9a-fx]+)*|0[0-7]+(?:\.[0-7]+)*|\d{8,10}|::1?|0:0:0:0:0:0:0:[01]|::ffff:(?:127[\d.]*|7f[0-9a-f:]*)|(?:[\w-]+\.)*(?:localtest\.me|lvh\.me|nip\.io|sslip\.io|xip\.io|localhost))\]?(?=[:/?#\]]|$)'
+
+  - id: 131120
+    name: SSRF - URL to a private network
+    category: SSRF
+    severity: WARNING
+    targets: [ARGS, COOKIES]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, trim, lowercase]
+    regex: '^(?:[a-z][a-z0-9+.-]*:)?//(?:[^/?#@]*@)?\[?(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}|f[cd][0-9a-f]{2}:[0-9a-f:]*|fe80:[0-9a-f:]*|[\w.-]+\.(?:internal|local|localdomain|corp|lan|intranet|svc\.cluster\.local))\]?(?=[:/?#\]]|$)'

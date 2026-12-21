@@ -1,0 +1,9 @@
+# JavaScript prototype pollution (181xxx) through parameter names and JSON keys.
+rules:
+  - id: 181100
+    name: Prototype pollution - __proto__ or constructor.prototype
+    category: PROTOTYPE_POLLUTION
+    severity: CRITICAL
+    targets: [ARGS_NAMES, QUERY_STRING]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?:^|[.\[\]''"=&])(?:__proto__|constructor\s*[.\[\]''"]+\s*prototype)(?:[.\[\]''"=&]|$)'

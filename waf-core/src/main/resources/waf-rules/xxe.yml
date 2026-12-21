@@ -1,0 +1,33 @@
+# XML external entities and XInclude (160xxx). Inspected in the raw body, whatever its declared type.
+rules:
+  - id: 160100
+    name: XXE - entity declaration
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)<!ENTITY\b'
+
+  - id: 160110
+    name: XXE - DOCTYPE with external or internal subset
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)<!DOCTYPE\s+[\w:.-]+\s*(?:\[|(?:SYSTEM|PUBLIC)\b)'
+
+  - id: 160120
+    name: XXE - external identifier with a dangerous scheme
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)\b(?:SYSTEM|PUBLIC\s+"[^"]*")\s+["''](?:file|https?|ftp|php|expect|jar|netdoc|gopher|data):'
+
+  - id: 160130
+    name: XInclude
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)(?:<[\w-]+:include\b[^>]*\bhref\s*=|www\.w3\.org/2001/XInclude)'

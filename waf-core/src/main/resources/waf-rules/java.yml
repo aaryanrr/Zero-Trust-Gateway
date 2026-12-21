@@ -1,0 +1,50 @@
+# Java-specific attacks (170xxx): Log4Shell, deserialization gadgets, Spring4Shell, Struts OGNL.
+rules:
+  - id: 170100
+    name: Log4Shell - JNDI or nested lookup
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, COOKIE_NAMES, HEADERS, PATH, BODY_RAW]
+    transforms: [urlDecodeRepeated, unicodeNormalize, removeNulls, lowercase]
+    regex: '\$\{\s*(?:jndi\b|\$\{|::-|(?:lower|upper|env|sys|java|date|ctx|main|bundle|map|sd|spring|web|docker|k8s|kubernetes|log4j|marker|event|base64)\s*:)'
+
+  - id: 170101
+    name: Log4Shell - JNDI URL
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, HEADERS, PATH, BODY_RAW]
+    transforms: [urlDecodeRepeated, unicodeNormalize, removeNulls, lowercase]
+    regex: '\bjndi\s*:\s*(?:ldaps?|rmi|dns|nis|iiop|corba|nds|https?)\s*:'
+
+  - id: 170110
+    name: Java deserialization - serialized object signature
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, HEADERS, BODY_RAW, FILES_CONTENT]
+    regex: '(?:\brO0AB[A-Za-z0-9+/=_-]{10,}|(?i:\baced0005[0-9a-f]{8,})|\xac\xed\x00\x05)'
+    prefilter: ["ro0ab", "aced0005", "\xac\xed"]
+
+  - id: 170120
+    name: Java deserialization - known gadget class
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, HEADERS, BODY_RAW]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)(?:org\.apache\.commons\.collections\d?\.functors|org\.springframework\.beans\.factory\.objectfactory|com\.sun\.org\.apache\.xalan\.internal\.xsltc\.trax|java\.rmi\.server\.unicastremoteobject|\bysoserial\b|com\.sun\.rowset\.jdbcrowsetimpl|org\.apache\.xbean\.naming|bsh\.interpreter|org\.codehaus\.groovy\.runtime\.convertedclosure|javax\.management\.badattributevalueexpexception|"@type"\s*:\s*"(?:com\.sun|org\.apache|java\.|javax\.|com\.alibaba|org\.springframework|ch\.qos\.logback|br\.com))'
+    prefilter: ["functors", "objectfactory", "xsltc", "unicastremoteobject", "ysoserial", "jdbcrowsetimpl", "xbean", "bsh.interpreter", "convertedclosure", "badattributevalueexpexception", "@type"]
+
+  - id: 170130
+    name: Spring4Shell - class loader manipulation
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS_NAMES]
+    transforms: [urlDecodeUni, removeNulls, lowercase]
+    regex: '(?:^|[.\[])class\s*[.\[]\s*(?:module|classloader|protectiondomain|getclassloader)|\bclassloader\b'
+
+  - id: 170140
+    name: Struts OGNL expression
+    category: JAVA
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, HEADERS, PATH]
+    transforms: [urlDecodeUni, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:%\{\s*\(?\s*#|\$\{\s*\(?\s*#\w|#_memberaccess|@ognl\.ognlcontext|#context\s*\[)'

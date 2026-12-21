@@ -1,0 +1,51 @@
+# Server-side template injection (161xxx): Jinja2, Twig, Spring EL, Thymeleaf, FreeMarker,
+# Velocity, ERB, Smarty, and client-side AngularJS sandbox escapes.
+rules:
+  - id: 161100
+    name: SSTI - Python/Twig object traversal in a template expression
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeUni, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '\{[{%].{0,200}?(?:__class__|__mro__|__subclasses__|__globals__|__builtins__|__init__|__import__|\.mro\(\)|\blipsum\b|\bcycler\b|\bjoiner\b|\bnamespace\b|request\.application|config\.items|self\._templatereference|_self\.env|getfilter|registerundefinedfiltercallback)'
+
+  - id: 161110
+    name: SSTI - arithmetic probe ({{7*7}}, ${7*7})
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    transforms: [urlDecodeUni, htmlEntityDecode, unicodeNormalize, removeNulls]
+    regex: '(?:\{\{=?|\$\{|#\{|\*\{|@\{|<%=|\[\[|\{%\s*print)\s*\d+\s*[*+\-/]\s*\d+\s*(?:\}\}|\}|%>|\]\]|%\})'
+    prefilter: ["{{", "${", "#{", "*{", "@{", "<%=", "[[", "{%"]
+
+  - id: 161120
+    name: SSTI - Spring EL / Thymeleaf type reference
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH, HEADERS]
+    transforms: [urlDecodeUni, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:[$*#]\{\s*t\s*\(|__\$\{|\$\{\s*(?:new\s+java|''''\s*\.\s*getclass|""\s*\.\s*getclass)|\.getclass\s*\(\s*\)\s*\.\s*forname)'
+
+  - id: 161130
+    name: SSTI - FreeMarker or Velocity code execution
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:<#assign\b|freemarker\.template\.utility\.(?:execute|objectconstructor|jythonruntime)|\?new\s*\(\s*\)|#set\s*\(\s*\$\w+\s*=|\$class\.inspect|\.getclassloader\s*\()'
+
+  - id: 161140
+    name: SSTI - ERB or Smarty code execution
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:<%=?\s*(?:system|exec|`|%x|io\.popen|file\.read|eval)\b|\{php\}|\{system\s*\(|\{\$smarty\.(?:version|template_object))'
+
+  - id: 161150
+    name: Template injection - constructor.constructor sandbox escape
+    category: SSTI
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, PATH]
+    transforms: [urlDecodeUni, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeWhitespace, lowercase]
+    regex: 'constructor(?:\.|\[[''"`])constructor'
