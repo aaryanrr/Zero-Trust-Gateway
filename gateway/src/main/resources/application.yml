@@ -1,0 +1,69 @@
+# ==========================================================================
+# Zero Trust Gateway - data plane
+# Every value can be overridden with an environment variable, e.g.
+#   WAF_UPSTREAM_URI=http://backend:8080  WAF_MODE=BLOCK
+# ==========================================================================
+spring:
+  application:
+    name: zero-trust-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:waf-dev-redis-password}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # The WAF writes X-Forwarded-* itself (ClientIdentityFilter). The built-in filters append
+          # to client-supplied values, which would pass spoofed addresses to the backend.
+          x-forwarded:
+            enabled: false
+          forwarded:
+            enabled: false
+          routes:
+            - id: protected-api
+              # Where traffic goes once it passes inspection
+              uri: ${WAF_UPSTREAM_URI:http://localhost:8080}
+              predicates:
+                - Path=/api/v1/**
+
+server:
+  port: ${WAF_PORT:9090}
+  # Never let the framework rewrite the request from forwarded headers: the WAF decides what to trust.
+  forward-headers-strategy: none
+
+waf:
+  # OFF | DETECT | BLOCK. Start in DETECT, watch for false positives, then switch to BLOCK.
+  mode: ${WAF_MODE:DETECT}
+  # Only these peers may set the client IP through X-Forwarded-For. Put your nginx here.
+  # Comma-separated in the env var: WAF_TRUSTED_PROXIES=127.0.0.1,::1,10.0.0.0/24
+  trusted-proxies: ${WAF_TRUSTED_PROXIES:127.0.0.1,::1}
+
+# Actuator runs on its own port bound to loopback, so it is never reachable through the WAF port.
+management:
+  server:
+    port: ${WAF_MANAGEMENT_PORT:9190}
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.waf.zerotrustgateway: INFO
+---
+# Verbose routing logs. TRACE prints request headers (cookies, tokens), so it is opt-in:
+#   SPRING_PROFILES_ACTIVE=dev
+spring:
+  config:
+    activate:
+      on-profile: dev
+logging:
+  level:
+    com.waf.zerotrustgateway: DEBUG
+    org.springframework.cloud.gateway: TRACE

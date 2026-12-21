@@ -1,0 +1,7 @@
+// Plain Java library shared by the gateway (data plane) and admin (control plane).
+// Keep it free of Spring web dependencies so the rule engine stays easy to unit test.
+plugins {
+    id 'java-library'
+}
+
+description = 'Zero Trust Gateway - shared WAF core'

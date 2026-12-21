@@ -1,0 +1,81 @@
+# Local infrastructure for Zero Trust Gateway.
+#
+#   docker compose up -d                          # Redis + PostgreSQL
+#   ./gradlew :test-app:bootJar && \
+#   docker compose --profile backend up -d        # ...plus the vulnerable test backend
+#
+# Every port is published on 127.0.0.1 only. Never publish Redis or PostgreSQL on a public interface.
+# Passwords come from .env (copy .env.example). The defaults are for local development only.
+name: zero-trust-gateway
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: waf-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --loglevel
+      - warning
+      - --requirepass
+      - ${REDIS_PASSWORD:-waf-dev-redis-password}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-waf-dev-redis-password}
+    networks:
+      - waf-network
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: waf-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-waf}
+      POSTGRES_USER: ${POSTGRES_USER:-waf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-waf-dev-password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - waf-network
+
+  # Deliberately vulnerable backend. Build the jar first: ./gradlew :test-app:bootJar
+  test-app:
+    profiles: ["backend"]
+    image: eclipse-temurin:21-jre-alpine
+    container_name: waf-test-app
+    restart: unless-stopped
+    command: ["java", "-jar", "/app/test-app.jar"]
+    environment:
+      # Listen on all interfaces inside the container; the host port below stays loopback-only.
+      SERVER_ADDRESS: 0.0.0.0
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./test-app/build/libs/test-app-0.1.0-SNAPSHOT.jar:/app/test-app.jar:ro
+    networks:
+      - waf-network
+
+networks:
+  waf-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  postgres-data:

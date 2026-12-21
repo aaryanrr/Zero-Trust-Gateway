@@ -1,1 +1,10 @@
 rootProject.name = 'ZeroTrustGateway'
+
+// Shared library: models, IP utilities, filter ordering (later: rule engine)
+include 'waf-core'
+// Data plane: the WAF itself (Spring Cloud Gateway, port 9090)
+include 'gateway'
+// Control plane: admin API + UI (127.0.0.1:9091)
+include 'admin'
+// Deliberately vulnerable backend used to exercise the WAF (port 8080)
+include 'test-app'

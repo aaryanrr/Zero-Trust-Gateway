@@ -1,0 +1,11 @@
+plugins {
+    id 'org.springframework.boot'
+}
+
+description = 'Deliberately vulnerable backend used to exercise the WAF. NEVER deploy it publicly.'
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
