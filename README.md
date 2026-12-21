@@ -170,13 +170,79 @@ The corpus in `waf-core/src/test/resources/corpus/` is the regression suite: 313
 that must be caught and 227 legitimate requests that must pass. Add to it when you find a bypass
 or a false positive.
 
+## Access control, rate limiting and reputation
+
+These run before payload inspection, in this order. Lists, geo rules, bans and rate limits are
+explicit operator decisions, so they apply in `DETECT` mode too (only `OFF` turns them off).
+Reputation listings add a CRITICAL match to the request's score instead, so like any rule they
+block in `BLOCK` mode and are only reported in `DETECT` mode.
+
+| Stage | What it does | Rule id |
+|---|---|---|
+| Allow list | `waf.ip-lists.allow` plus the admin panel's list. Skips everything below; the request is still inspected | |
+| Deny list | `waf.ip-lists.deny` plus the admin panel's list (entries can expire) | 200100 |
+| Geo | Block countries (`blocked-countries`), allow only some (`allowed-countries`), or block networks by ASN | 200130, 200131 |
+| Reputation feeds | FireHOL level 1, Spamhaus DROP (IPv4 and IPv6) and Emerging Threats compromised hosts by default; Tor exits optional (`WAF_BLOCK_TOR=true`) | 200120 |
+| AbuseIPDB | Daily blacklist download, plus background checks for other clients | 200120, 200121 |
+| Bans | Clients banned by the rules below or by an operator get 403 | 200110 |
+| Rate limits | Sliding-window counters in Redis, shared by all gateways. Over the limit: 429 with `Retry-After` | 200140 |
+
+**Rate limits** are a list of rules; each counts requests per client (`key: IP`), per client and
+path (`IP_PATH`) or per header value such as an API key (`HEADER:X-Api-Key`, stored hashed):
+
+```yaml
+waf:
+  rate-limit:
+    rules:
+      - id: login
+        path-prefix: /api/v1/auth/login
+        methods: [POST]
+        limit: 10
+        window-seconds: 60
+        action: BAN        # REJECT (default) answers 429; BAN also bans the client
+        ban-seconds: 900
+```
+
+IPv6 clients are counted per /64 (`ipv6-prefix`), since one client usually controls a whole /64.
+
+**Automatic bans.** Every blocked request is a strike. `strike-threshold` strikes within
+`strike-window-seconds` ban the client for `ban-seconds`; each further ban within a week doubles
+the duration, up to `max-ban-seconds`. Bans are Redis keys (`waf:ban:<client>`), so every gateway
+enforces them and the admin panel can lift them.
+
+**AbuseIPDB (free plan).** Set `ABUSEIPDB_API_KEY` (free account at abuseipdb.com). The gateway
+then:
+
+- downloads the blacklist (confidence 90+, 10,000 entries) every 6 hours, which uses 4 of the 5
+  calls a day the free plan allows;
+- checks other clients with the check API in the background (the first request is not delayed;
+  later ones use the cached score for 24 hours), within a shared budget of 900 of the 1,000 daily
+  checks. A score of 75 or more (`min-score`) flags the client.
+
+**Feeds.** Each feed is downloaded on its own schedule. With several gateways, one downloads and
+the others load the copy from Redis, so rate-limited sources are only called once. Every list is
+also saved under `WAF_FEED_CACHE_DIR`, so a restart without network still has data. Private and
+reserved ranges, and blocks wider than /8 (IPv6 /16), are dropped from every feed, so a broken or
+poisoned feed cannot block your own network or the whole internet. Add your own feeds under
+`waf.reputation.feeds` (plain text, one address or CIDR per line, or Spamhaus-style JSON lines).
+
+**Geo.** Download a free country and ASN database as `.mmdb` files, either MaxMind GeoLite2 (free
+account) or DB-IP Lite (no account, CC BY 4.0), and set `WAF_GEO_COUNTRY_DB` and
+`WAF_GEO_ASN_DB`. Lookups are local. Events include the client's country and ASN.
+
+**If Redis is down,** rate limits, bans and AbuseIPDB checks are skipped for a few seconds at a
+time (no added latency) and requests go through (`rate-limit.fail-open: true`; set it to `false`
+to answer 503 instead). Payload inspection, lists, geo and feeds keep working.
+
 ## Testing
 
 ```bash
 ./gradlew build
 ```
 
-Tests that need PostgreSQL use Testcontainers and skip automatically when Docker is not available.
+Tests that need PostgreSQL or Redis use a local server if there is one (Redis on `localhost:6379`),
+otherwise Testcontainers, and skip automatically when neither is available. Redis tests use
+database 15 and clear it.
 
 ## Roadmap
 
@@ -184,7 +250,7 @@ Tests that need PostgreSQL use Testcontainers and skip automatically when Docker
 |-------|-------|
 | **0. Foundation** ✅ | Multi-module layout, test-app source, Docker Compose, config model, client-IP and request-id filter |
 | **1. Core WAF** ✅ | Normalization, rule engine with anomaly scoring, SQLi/XSS/traversal/RCE/SSRF/… rules, protocol and header checks, detect/block modes, events |
-| 2. Rate limiting and IP | Redis rate limiter, IP lists, AbuseIPDB (free tier) and other feeds, automatic bans, geo/ASN blocking |
+| **2. Rate limiting and IP** ✅ | Redis rate limiter, IP lists, AbuseIPDB (free tier) and other feeds, automatic bans, geo/ASN blocking |
 | 3. Admin backend | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
 | 4. Admin UI | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
 | 5. Advanced | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |

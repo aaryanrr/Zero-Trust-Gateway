@@ -10,7 +10,6 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -18,13 +17,14 @@ import reactor.core.publisher.Mono;
  * Acts on the inspection result: in BLOCK mode an attack gets 403, in DETECT mode it is forwarded
  * and reported. Every request with a rule match produces a security event.
  */
-@Component
 public class DecisionFilter implements GlobalFilter, Ordered {
 
     private final SecurityEvents events;
+    private final WafBlocking blocking;
 
-    public DecisionFilter(SecurityEvents events) {
-        this.events = events;
+    public DecisionFilter(WafBlocking blocking) {
+        this.events = blocking.events();
+        this.blocking = blocking;
     }
 
     @Override
@@ -40,9 +40,8 @@ public class DecisionFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
         if (result.isAttack() && mode == WafMode.BLOCK) {
-            events.publish(SecurityEventFactory.create(exchange, mode, SecurityEvent.Action.BLOCKED,
-                    HttpStatus.FORBIDDEN.value(), result));
-            return WafResponses.reject(exchange, HttpStatus.FORBIDDEN);
+            return blocking.reject(exchange, HttpStatus.FORBIDDEN, result.anomalyScore(), result.threshold(),
+                    result.matches(), true);
         }
         SecurityEvent.Action action = result.isAttack() ? SecurityEvent.Action.DETECTED : SecurityEvent.Action.LOGGED;
         events.publish(SecurityEventFactory.create(exchange, mode, action, 0, result));

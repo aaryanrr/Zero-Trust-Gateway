@@ -30,6 +30,20 @@ public enum EngineRules {
     USER_AGENT_EMPTY(100201, "User-Agent header empty", Category.PROTOCOL, Severity.NOTICE, 1),
     TOO_MANY_RANGES(100210, "Too many byte ranges in Range header", Category.PROTOCOL, Severity.WARNING, 1),
 
+    IP_DENY_LIST(200100, "Client IP on deny list", Category.ACCESS, Severity.CRITICAL, 1),
+    IP_BANNED(200110, "Client IP temporarily banned", Category.ACCESS, Severity.CRITICAL, 1),
+    IP_REPUTATION_FEED(200120, "Client IP on a reputation blocklist", Category.REPUTATION, Severity.CRITICAL, 1),
+    IP_ABUSEIPDB(200121, "Client IP reported to AbuseIPDB", Category.REPUTATION, Severity.CRITICAL, 1),
+    GEO_COUNTRY_BLOCKED(200130, "Client country blocked", Category.GEO, Severity.CRITICAL, 1),
+    GEO_ASN_BLOCKED(200131, "Client network (ASN) blocked", Category.GEO, Severity.CRITICAL, 1),
+    RATE_LIMIT_EXCEEDED(200140, "Rate limit exceeded", Category.RATE_LIMIT, Severity.CRITICAL, 1),
+    HONEYPOT(200150, "Honeypot path requested", Category.BOT, Severity.CRITICAL, 1),
+    BOT_CHALLENGE_FAILED(200160, "Bot challenge required", Category.BOT, Severity.WARNING, 1),
+    JWT_INVALID(200170, "Missing or invalid JWT", Category.POSITIVE_SECURITY, Severity.CRITICAL, 1),
+    OPENAPI_VIOLATION(200180, "Request does not match the API specification", Category.POSITIVE_SECURITY, Severity.CRITICAL, 1),
+    FILE_TYPE_MISMATCH(200190, "Uploaded file content does not match its type", Category.FILE_UPLOAD, Severity.CRITICAL, 1),
+    RESPONSE_DATA_LEAK(200200, "Sensitive data in response", Category.RESPONSE, Severity.CRITICAL, 1),
+
     INSPECTION_BUDGET_EXCEEDED(190100, "Inspection budget exceeded (possible ReDoS)", Category.ENGINE, Severity.CRITICAL, 1),
     INVALID_JSON(190110, "Malformed JSON body", Category.ENGINE, Severity.CRITICAL, 1),
     PARSE_LIMIT_EXCEEDED(190120, "Request exceeds parsing limits", Category.ENGINE, Severity.CRITICAL, 1),
@@ -56,6 +70,18 @@ public enum EngineRules {
 
     public int paranoia() {
         return paranoia;
+    }
+
+    public String ruleName() {
+        return ruleName;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public Severity severity() {
+        return severity;
     }
 
     public RuleMatch match(String target, String matched) {

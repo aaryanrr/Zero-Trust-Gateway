@@ -13,6 +13,7 @@ import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** No trusted proxies: the test client at 127.0.0.1 is an ordinary, untrusted client. */
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ClientIdentityUntrustedPeerTest {
 

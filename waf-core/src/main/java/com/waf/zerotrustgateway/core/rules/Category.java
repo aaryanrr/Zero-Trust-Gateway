@@ -20,6 +20,18 @@ public enum Category {
     HEADER_INJECTION,
     PROTOTYPE_POLLUTION,
     FILE_UPLOAD,
+    /** Allow and deny lists, bans. */
+    ACCESS,
+    /** IP reputation feeds and AbuseIPDB. */
+    REPUTATION,
+    RATE_LIMIT,
+    GEO,
+    /** Bot detection, challenges and honeypots. */
+    BOT,
+    /** Positive security: JWT and OpenAPI validation. */
+    POSITIVE_SECURITY,
+    /** Response inspection (data leaks, error pages). */
+    RESPONSE,
     /** The WAF could not finish inspecting the request (limits, parse errors). */
     ENGINE;
 

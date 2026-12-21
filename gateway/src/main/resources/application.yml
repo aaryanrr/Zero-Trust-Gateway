@@ -73,6 +73,75 @@ waf:
     # Your own rule files or directories of *.yml files (same format as the built-in rules).
     extra-locations: []
     disabled-ids: []
+  # Static allow/deny lists (addresses or CIDR). The admin panel manages its own on top.
+  # Allow-listed clients skip reputation, geo, rate limits and bans; they are still inspected.
+  ip-lists:
+    allow: []
+    deny: []
+  rate-limit:
+    enabled: ${WAF_RATE_LIMIT_ENABLED:true}
+    # IPv6 clients are counted per /64, so rotating addresses inside one network does not help.
+    ipv6-prefix: 64
+    # If Redis is down: true = let traffic through, false = answer 503.
+    fail-open: true
+    rules:
+      - id: global
+        limit: 600
+        window-seconds: 60
+      - id: login
+        path-prefix: /api/v1/auth/login
+        methods: [POST]
+        limit: 10
+        window-seconds: 60
+        action: BAN
+        ban-seconds: 900
+  # Repeat offenders: this many blocked requests within the window bans the client.
+  # Each further ban within a week doubles, up to max-ban-seconds.
+  auto-ban:
+    enabled: true
+    strike-threshold: 10
+    strike-window-seconds: 300
+    ban-seconds: 900
+    max-ban-seconds: 604800
+  # Country / ASN lookup from local .mmdb files (MaxMind GeoLite2 or DB-IP Lite). Optional.
+  geo:
+    country-db: ${WAF_GEO_COUNTRY_DB:}
+    asn-db: ${WAF_GEO_ASN_DB:}
+    blocked-countries: []
+    allowed-countries: []
+    blocked-asns: []
+  reputation:
+    cache-dir: ${WAF_FEED_CACHE_DIR:./data/feeds}
+    feeds:
+      - name: firehol-level1
+        url: https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset
+        refresh: 6h
+      - name: spamhaus-drop-v4
+        url: https://www.spamhaus.org/drop/drop_v4.json
+        refresh: 12h
+      - name: spamhaus-drop-v6
+        url: https://www.spamhaus.org/drop/drop_v6.json
+        refresh: 12h
+      - name: et-compromised
+        url: https://rules.emergingthreats.net/blockrules/compromised-ips.txt
+        refresh: 12h
+      # Tor exit nodes. Off by default: blocking Tor is a policy decision, not a security fix.
+      - name: tor-exits
+        url: https://check.torproject.org/torbulkexitlist
+        refresh: 1h
+        enabled: ${WAF_BLOCK_TOR:false}
+    abuseipdb:
+      # Free key from https://www.abuseipdb.com/register. Without it AbuseIPDB is off.
+      api-key: ${ABUSEIPDB_API_KEY:}
+      blacklist-confidence: 90
+      blacklist-refresh: 6h
+      check-enabled: true
+      check-daily-budget: 900
+      min-score: 75
+      cache-ttl: 24h
+  live-config:
+    enabled: true
+    poll-interval: 30s
   events:
     redis-stream:
       # The admin panel reads events from here. If Redis is down, events still go to the log.

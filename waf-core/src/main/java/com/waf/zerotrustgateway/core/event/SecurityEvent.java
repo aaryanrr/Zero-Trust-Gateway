@@ -18,6 +18,8 @@ public record SecurityEvent(
         String timestamp,
         String requestId,
         String clientIp,
+        @Nullable String country,
+        @Nullable Long asn,
         String method,
         String path,
         @Nullable String host,
@@ -45,7 +47,11 @@ public record SecurityEvent(
         /** DETECT mode: the request would have been blocked but was forwarded. */
         DETECTED,
         /** Matches below the anomaly threshold: forwarded. */
-        LOGGED
+        LOGGED,
+        /** The client was banned (repeat offender, honeypot or rate limit). */
+        BANNED,
+        /** The client was sent a proof-of-work challenge. */
+        CHALLENGED
     }
 
     public record Match(int ruleId, String name, String category, String severity, String target, String matched) {

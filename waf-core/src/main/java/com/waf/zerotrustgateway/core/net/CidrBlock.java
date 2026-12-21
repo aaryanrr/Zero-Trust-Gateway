@@ -57,6 +57,11 @@ public final class CidrBlock {
         return Arrays.equals(mask(candidate, prefixLength), network);
     }
 
+    /** A copy of the network address bytes (4 or 16). */
+    public byte[] networkBytes() {
+        return network.clone();
+    }
+
     public int prefixLength() {
         return prefixLength;
     }

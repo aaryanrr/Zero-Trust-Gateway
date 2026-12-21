@@ -9,6 +9,7 @@ description = 'Zero Trust Gateway - shared WAF core'
 dependencies {
     // Streaming JSON parser for request bodies (no data binding, so no gadget-chain risk)
     implementation 'tools.jackson.core:jackson-core'
+    api 'tools.jackson.core:jackson-databind'
     // Rule files. Loaded with SafeConstructor: plain maps and lists only, never arbitrary types.
     implementation 'org.yaml:snakeyaml'
     implementation 'org.slf4j:slf4j-api'
