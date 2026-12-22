@@ -27,6 +27,15 @@ spring:
               uri: ${WAF_UPSTREAM_URI:http://localhost:8080}
               predicates:
                 - Path=/api/v1/**
+            # Everything else still goes through the WAF (so scanners hit honeypots, bans and
+            # rate limits) and then gets 404 here, without reaching a backend.
+            - id: not-found
+              uri: no://op
+              order: 2147483647
+              predicates:
+                - Path=/**
+              filters:
+                - SetStatus=404
 
 server:
   port: ${WAF_PORT:9090}
@@ -139,6 +148,40 @@ waf:
       check-daily-budget: 900
       min-score: 75
       cache-ttl: 24h
+  bot:
+    # Paths no real visitor requests. A client asking for one is banned at once.
+    honeypot-paths:
+      - /.env
+      - /.git/config
+      - /wp-login.php
+      - /xmlrpc.php
+      - /phpmyadmin
+      - /.aws/credentials
+      - /actuator/env
+    # Paths where browsers must pass a short proof-of-work check first (e.g. /login).
+    challenge-path-prefixes: []
+    challenge-difficulty: 16
+    block-empty-user-agent: ${WAF_BLOCK_EMPTY_UA:true}
+    # Signs challenges and passes. Empty: generated once and shared by all gateways through Redis.
+    challenge-secret: ${WAF_CHALLENGE_SECRET:}
+  # Bearer-token validation per route id. Example:
+  # jwt:
+  #   protected-api:
+  #     jwks-uri: https://auth.example.com/.well-known/jwks.json   # or secret: (HS256, 32+ chars)
+  #     issuer: https://auth.example.com/
+  #     audience: shop-api
+  #     exclude-paths: [/api/v1/auth/login, /api/v1/supplements]
+  # Positive security per route id: only what the OpenAPI 3 document describes is allowed.
+  # openapi:
+  #   protected-api:
+  #     spec: ./openapi.yaml          # or classpath:..., file:...
+  #     base-path: /api/v1            # default: the first server URL's path
+  response:
+    security-headers: true
+    remove-headers: [Server, X-Powered-By, X-AspNet-Version, X-AspNetMvc-Version]
+    # OFF | LOG | MASK (card numbers) | BLOCK (replace the response with 502)
+    data-leak-action: ${WAF_DATA_LEAK_ACTION:LOG}
+    inspect-max-bytes: 262144
   live-config:
     enabled: true
     poll-interval: 30s

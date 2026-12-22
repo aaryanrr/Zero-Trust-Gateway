@@ -34,6 +34,21 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.waf.zerotrustgateway.core.positive.OpenApiValidator;
+import com.waf.zerotrustgateway.gateway.auth.JwtFilter;
+import com.waf.zerotrustgateway.gateway.auth.JwtValidator;
+import com.waf.zerotrustgateway.gateway.bot.BotFilter;
+import com.waf.zerotrustgateway.gateway.bot.ChallengeEndpoint;
+import com.waf.zerotrustgateway.gateway.bot.ChallengeService;
+import com.waf.zerotrustgateway.gateway.positive.OpenApiFilter;
+import com.waf.zerotrustgateway.gateway.response.ResponseProtectionFilter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -174,5 +189,87 @@ class WafConfiguration {
                 properties.reputation().abuseipdb().enabled());
         service.start();
         return service;
+    }
+
+    // ----------------------------------------------------------------------------------------
+    // Phase 5: bots, JWT, OpenAPI, response protection
+    // ----------------------------------------------------------------------------------------
+
+    @Bean
+    ChallengeService challengeService(WafProperties properties, ReactiveStringRedisTemplate redis) {
+        return new ChallengeService(challengeKey(properties, redis), Clock.systemUTC());
+    }
+
+    @Bean
+    BotFilter botFilter(ChallengeService challenges, WafBlocking blocking) {
+        return new BotFilter(challenges, blocking);
+    }
+
+    @Bean
+    ChallengeEndpoint challengeEndpoint(ChallengeService challenges, ClientIpResolver resolver, WafProperties properties,
+            SecurityEvents events) {
+        return new ChallengeEndpoint(challenges, resolver, properties.rateLimit().ipv6Prefix(), events);
+    }
+
+    @Bean
+    JwtFilter jwtFilter(WafProperties properties, WafBlocking blocking) {
+        Map<String, JwtValidator> validators = new LinkedHashMap<>();
+        if (properties.jwt() != null) {
+            properties.jwt().forEach((route, config) -> {
+                try {
+                    validators.put(route, new JwtValidator(config));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("waf.jwt." + route + ": " + e.getMessage(), e);
+                }
+            });
+        }
+        return new JwtFilter(validators, blocking);
+    }
+
+    @Bean
+    OpenApiFilter openApiFilter(WafProperties properties, ResourceLoader resources) {
+        Map<String, OpenApiValidator> validators = new LinkedHashMap<>();
+        if (properties.openapi() != null) {
+            properties.openapi().forEach((route, config) -> {
+                String location = config.spec().contains(":") ? config.spec() : "file:" + config.spec();
+                try (var in = resources.getResource(location).getInputStream()) {
+                    validators.put(route, OpenApiValidator.load(new String(in.readAllBytes(), StandardCharsets.UTF_8),
+                            config.basePath()));
+                    log.info("Route {}: requests are checked against the OpenAPI document {}", route, config.spec());
+                } catch (IOException | IllegalArgumentException e) {
+                    throw new IllegalArgumentException("waf.openapi." + route + ": cannot load " + config.spec() + ": "
+                            + e.getMessage(), e);
+                }
+            });
+        }
+        return new OpenApiFilter(validators);
+    }
+
+    @Bean
+    ResponseProtectionFilter responseProtectionFilter(SecurityEvents events) {
+        return new ResponseProtectionFilter(events);
+    }
+
+    /**
+     * The configured challenge secret, or one shared by all gateways through Redis (so a pass from
+     * one gateway works on the others), or a local one if Redis is down at startup.
+     */
+    private static byte[] challengeKey(WafProperties properties, ReactiveStringRedisTemplate redis) {
+        String configured = properties.bot().challengeSecret();
+        if (configured != null && !configured.isBlank()) {
+            return configured.getBytes(StandardCharsets.UTF_8);
+        }
+        String candidate = Base64.getEncoder().encodeToString(ChallengeService.randomKey());
+        try {
+            String shared = redis.opsForValue().setIfAbsent("waf:challenge:key", candidate)
+                    .then(redis.opsForValue().get("waf:challenge:key"))
+                    .block(Duration.ofSeconds(3));
+            if (shared != null) {
+                return Base64.getDecoder().decode(shared);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Redis unavailable: using a local challenge key (passes will not carry over between gateways)");
+        }
+        return Base64.getDecoder().decode(candidate);
     }
 }

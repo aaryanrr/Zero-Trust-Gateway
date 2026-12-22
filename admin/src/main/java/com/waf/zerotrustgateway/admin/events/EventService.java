@@ -49,8 +49,11 @@ public final class EventService implements AutoCloseable {
     private final int retentionDays;
     private final String consumer = "admin-" + java.util.UUID.randomUUID().toString().substring(0, 8);
     private final Disposable.Composite tasks = Disposables.composite();
+    private final java.util.function.Consumer<SecurityEvent> onEvent;
 
-    public EventService(DatabaseClient db, ReactiveStringRedisTemplate redis, String stream, int retentionDays) {
+    public EventService(DatabaseClient db, ReactiveStringRedisTemplate redis, String stream, int retentionDays,
+            java.util.function.Consumer<SecurityEvent> onEvent) {
+        this.onEvent = onEvent;
         this.db = db;
         this.redis = redis;
         this.stream = stream;
@@ -108,7 +111,8 @@ public final class EventService implements AutoCloseable {
                         log.warn("Skipping unreadable event {}: {}", record.getId(), e.toString());
                         return Mono.empty();
                     }
-                    return insert(record.getId().getValue(), event);
+                    SecurityEvent ingested = event;
+                    return insert(record.getId().getValue(), event).doOnSuccess(v -> onEvent.accept(ingested));
                 })
                 .then();
     }

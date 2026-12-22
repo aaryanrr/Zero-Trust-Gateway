@@ -93,6 +93,7 @@ public class InspectionFilter implements GlobalFilter, Ordered {
     private Mono<Void> inspect(ServerWebExchange exchange, GatewayFilterChain chain, WafPolicy policy,
             WafPolicy.RoutePolicy routePolicy, @Nullable String routeId, byte[] body) {
         HttpRequestData data = toRequestData(exchange.getRequest(), body, routeId);
+        exchange.getAttributes().put(GatewayAttributes.REQUEST_DATA, data);
         return Mono.fromCallable(() -> policy.inspector().inspect(data, routePolicy.options()))
                 .subscribeOn(Schedulers.parallel())
                 .onErrorResume(e -> {

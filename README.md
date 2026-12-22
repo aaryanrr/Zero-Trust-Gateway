@@ -40,17 +40,19 @@ Internet ──► nginx ──► Gateway :9090 (data plane) ──► Backend 
 
 Each stage is a `GlobalFilter` whose order comes from `WafStage` in `waf-core`:
 
-1. **Client identity**: request id and real client IP *(done)*
-2. Access lists (allowlist and blocklist)
-3. IP reputation (AbuseIPDB and other feeds, bans, geo/ASN)
-4. Rate limiting
-5. Protocol enforcement
-6. Header inspection
-7. Normalization
-8. Payload inspection (anomaly scoring)
-9. Positive security (OpenAPI, JWT, API keys)
-10. Decision and event logging
-11. Response protection
+1. **Client identity**: request id and real client IP
+2. **Access lists**: allowlist and blocklist
+3. **IP reputation**: AbuseIPDB and other feeds, bans, geo/ASN
+4. **Rate limiting**
+5. **Bots**: honeypots, empty User-Agent, proof-of-work challenge
+6. **Protocol enforcement**
+7. **Header inspection**
+8. **Authentication**: JWT per route
+9. **Normalization**
+10. **Payload inspection**: anomaly scoring, upload content checks
+11. **Positive security**: OpenAPI per route
+12. **Decision** and event logging
+13. **Response protection**: security headers, header removal, data-leak checks
 
 ### Client IP and forwarding headers
 
@@ -234,6 +236,65 @@ account) or DB-IP Lite (no account, CC BY 4.0), and set `WAF_GEO_COUNTRY_DB` and
 time (no added latency) and requests go through (`rate-limit.fail-open: true`; set it to `false`
 to answer 503 instead). Payload inspection, lists, geo and feeds keep working.
 
+## Bots, authentication, positive security and responses
+
+All of these are set under `waf:` in `gateway/src/main/resources/application.yml`; the bot and
+response settings can also be changed live from the panel (Policy → Bots / Response).
+
+**Honeypots** (`waf.bot.honeypot-paths`): paths no real visitor requests, such as `/.env` or
+`/wp-login.php`. A client that asks for one is banned at once (at least one hour), on every route.
+Requests for paths that no route serves still pass through the WAF, so scanners trip honeypots,
+bans and rate limits before they get a 404.
+
+**Empty User-Agent** (`waf.bot.block-empty-user-agent`, on by default): browsers and real API
+clients always send one.
+
+**Browser challenge** (`waf.bot.challenge-path-prefixes`, e.g. `/api/v1/login`): a browser
+without a pass gets a small page that works out a SHA-256 proof of work (difficulty 16 takes well
+under a second) and posts it to `/__waf/challenge`. The answer earns an HttpOnly cookie that is
+valid for one hour, and only from the same client address (or IPv6 /64). Scripts that do not run
+JavaScript, and API calls without the cookie, get 403. The page uses a strict CSP with a nonce and
+no external resources. Passes are signed with `waf.bot.challenge-secret`, or with a key generated
+once and shared by all gateways through Redis.
+
+**JWT** (`waf.jwt.<route-id>`): requires a valid bearer token on a route. Give either `jwks-uri`
+(RS/PS/ES/EdDSA keys, fetched and cached) or `secret` (HS256/384/512, 32+ characters), and
+optionally `issuer`, `audience`, `exclude-paths` and `clock-skew`. `exp` and `sub` are required;
+`alg: none` and algorithm switching are refused. The backend receives the verified subject in
+`X-Auth-Subject` (and scopes in `X-Auth-Scopes`); clients can never set these headers themselves.
+Failures get 401 with `WWW-Authenticate: Bearer`.
+
+**OpenAPI positive security** (`waf.openapi.<route-id>.spec`): give an OpenAPI 3 document (file
+path or `classpath:`) and anything it does not describe adds a critical match: unknown paths and
+methods, missing or invalid parameters (type, enum, length, pattern, range, format), request
+bodies with the wrong content type, and JSON bodies that break the schema (`required`,
+`additionalProperties: false`, types, enums, `allOf`/`anyOf`/`oneOf`). It goes through the
+normal decision, so DETECT mode logs and BLOCK mode refuses.
+
+**Uploads**: a file whose content does not match its extension (a PE executable named
+`photo.jpg`, a script named `.pdf`) is flagged, and executables are flagged whatever their name.
+
+**Response protection** (`waf.response`):
+- Adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy` and (on HTTPS) `Strict-Transport-Security` when the backend did not.
+- Removes `Server`, `X-Powered-By` and similar headers that reveal the backend's software.
+- Scans text responses up to `inspect-max-bytes` for payment card numbers (Luhn-checked), stack
+  traces and SQL error messages. `data-leak-action`: `LOG` records an event, `MASK` also replaces
+  card numbers with `**** **** **** 1234`, `BLOCK` replaces the response with a 502. Compressed,
+  streamed and larger responses pass through unscanned.
+
+### Alerts
+
+The admin panel can post a summary of blocks and bans to Slack, Discord, Microsoft Teams or any
+JSON webhook, at most once per interval, so an attack of thousands of requests is one message:
+
+```bash
+ADMIN_ALERT_WEBHOOK_URL=https://hooks.slack.com/services/...
+ADMIN_ALERT_FORMAT=SLACK          # SLACK | DISCORD | TEAMS | JSON
+ADMIN_ALERT_INTERVAL=5m
+ADMIN_PUBLIC_URL=https://waf-admin.example.com   # linked from the message
+```
+
 ## Admin panel (control plane)
 
 The admin service (`admin`, port 9091 on `127.0.0.1`) stores configuration and events in
@@ -330,7 +391,7 @@ database 15 (gateway) and 14 (admin) and clear them; admin tests use the Postgre
 | **2. Rate limiting and IP** ✅ | Redis rate limiter, IP lists, AbuseIPDB (free tier) and other feeds, automatic bans, geo/ASN blocking |
 | **3. Admin backend** ✅ | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
 | **4. Admin UI** ✅ | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
-| 5. Advanced | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |
+| **5. Advanced** ✅ | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |
 | 6. Hardening | Benchmarks (GoTestWAF, go-ftw), load tests, nginx config, deployment docs |
 
 ## License

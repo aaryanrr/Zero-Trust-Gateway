@@ -15,10 +15,14 @@ public enum WafStage {
     IP_REPUTATION(-8_000),
     /** Token bucket and sliding window limits in Redis. */
     RATE_LIMIT(-7_000),
+    /** Honeypots, missing User-Agent and the proof-of-work browser challenge. */
+    BOT(-6_500),
     /** Methods, sizes, smuggling and other protocol checks. */
     PROTOCOL(-6_000),
     /** Host, User-Agent, forwarding and content headers. */
     HEADERS(-5_000),
+    /** JWT validation for routes that require it. */
+    AUTHENTICATION(-4_500),
     /** Decoding and canonicalisation of everything the client controls. */
     NORMALIZATION(-4_000),
     /** Attack signatures and anomaly scoring. */

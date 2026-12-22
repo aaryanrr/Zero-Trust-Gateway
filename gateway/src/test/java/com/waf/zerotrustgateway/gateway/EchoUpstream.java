@@ -19,7 +19,22 @@ final class EchoUpstream implements AutoCloseable {
         server = HttpServer.create()
                 .host("127.0.0.1")
                 .port(0)
-                .route(routes -> routes.route(request -> true, (request, response) -> request.receive()
+                .route(routes -> routes
+                        // Responses a careless backend might send, for the response-protection tests.
+                        .route(request -> request.uri().endsWith("/leak/card"), (request, response) -> response
+                                .header("Content-Type", "application/json")
+                                .header("Server", "Apache/2.4.1 (Unix)")
+                                .header("X-Powered-By", "PHP/5.6")
+                                .sendString(reactor.core.publisher.Mono.just(
+                                        "{\"name\":\"Ann\",\"card\":\"4111 1111 1111 1111\"}"))
+                                .then())
+                        .route(request -> request.uri().endsWith("/leak/trace"), (request, response) -> response
+                                .status(500)
+                                .header("Content-Type", "text/plain")
+                                .sendString(reactor.core.publisher.Mono.just("Error\njava.lang.IllegalStateException: boom\n"
+                                        + "\tat com.shop.Orders.place(Orders.java:42)\n"))
+                                .then())
+                        .route(request -> true, (request, response) -> request.receive()
                         .aggregate().asString().defaultIfEmpty("")
                         .flatMap(requestBody -> {
                             Map<String, String> headers = new TreeMap<>();

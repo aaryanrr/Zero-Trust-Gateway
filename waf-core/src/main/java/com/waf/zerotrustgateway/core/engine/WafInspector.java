@@ -6,6 +6,9 @@ import com.waf.zerotrustgateway.core.parse.ParseFinding;
 import com.waf.zerotrustgateway.core.parse.ParsedRequest;
 import com.waf.zerotrustgateway.core.parse.RequestParser;
 import com.waf.zerotrustgateway.core.transform.Transform;
+import com.waf.zerotrustgateway.core.parse.Variable;
+import com.waf.zerotrustgateway.core.parse.VariableCollection;
+import com.waf.zerotrustgateway.core.upload.FileTypeChecker;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,8 +55,44 @@ public final class WafInspector {
         }
 
         matches.addAll(ruleEngine.evaluate(parsed, normalizedPath, options));
+        matches.addAll(uploadMismatches(parsed, normalizedPath, options));
         int score = matches.stream().mapToInt(RuleMatch::score).sum();
         return new InspectionResult(matches, score, options.anomalyThreshold());
+    }
+
+    /** Uploads whose first bytes contradict their file name (or that contain executables). */
+    private static List<RuleMatch> uploadMismatches(ParsedRequest parsed, String path, InspectionOptions options) {
+        List<RuleMatch> result = new ArrayList<>();
+        List<Variable> names = new ArrayList<>();
+        List<Variable> contents = new ArrayList<>();
+        for (Variable v : parsed.variables()) {
+            if (v.collection() == VariableCollection.FILES) {
+                names.add(v);
+            } else if (v.collection() == VariableCollection.FILES_CONTENT) {
+                contents.add(v);
+            }
+        }
+        // The parser adds a part's name and content together, so they pair up by position.
+        for (int i = 0; i < names.size() && i < contents.size(); i++) {
+            String target = "FILES:" + names.get(i).name();
+            if (excluded(options, path, EngineRules.FILE_TYPE_MISMATCH.id(), names.get(i))) {
+                continue;
+            }
+            String reason = FileTypeChecker.mismatch(names.get(i).value(), contents.get(i).value());
+            if (reason != null) {
+                result.add(EngineRules.FILE_TYPE_MISMATCH.match(target, reason));
+            }
+        }
+        return result;
+    }
+
+    private static boolean excluded(InspectionOptions options, String path, int ruleId, Variable file) {
+        for (RuleExclusion exclusion : options.exclusions()) {
+            if (exclusion.coversRule(ruleId) && exclusion.coversPath(path) && exclusion.coversVariable(file)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The decoded, dot-segment-free path used to match exclusions. */

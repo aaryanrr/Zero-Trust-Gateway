@@ -33,7 +33,28 @@ public record AdminProperties(
         @Nullable String initialAdminPassword,
         @Nullable List<String> allowedOrigins,
         @Nullable Integer eventsRetentionDays,
-        @Nullable String eventsStream) {
+        @Nullable String eventsStream,
+        @Nullable Alerts alerts) {
+
+    /**
+     * Webhook alerts: a summary of blocks and bans, at most once per {@code interval}.
+     *
+     * @param format SLACK (also Mattermost, Rocket.Chat), DISCORD, TEAMS or JSON (raw summary)
+     * @param minEvents send only if at least this many matching events happened in the interval
+     * @param actions which event actions count (default BLOCKED and BANNED)
+     */
+    public record Alerts(@Nullable String webhookUrl, @Nullable String format, @Nullable Duration interval,
+            @Nullable Integer minEvents, @Nullable List<String> actions, @Nullable String panelUrl) {
+
+        public Alerts {
+            webhookUrl = webhookUrl == null || webhookUrl.isBlank() ? null : webhookUrl.strip();
+            format = format == null || format.isBlank() ? "SLACK" : format.strip().toUpperCase();
+            interval = interval == null ? Duration.ofMinutes(5) : interval;
+            minEvents = minEvents == null ? 1 : minEvents;
+            actions = actions == null || actions.isEmpty() ? List.of("BLOCKED", "BANNED") : List.copyOf(actions);
+            panelUrl = panelUrl == null || panelUrl.isBlank() ? null : panelUrl.strip();
+        }
+    }
 
     public AdminProperties {
         trustedProxies = trustedProxies == null ? List.of("127.0.0.1", "::1") : List.copyOf(trustedProxies);
@@ -46,5 +67,6 @@ public record AdminProperties(
         allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
         eventsRetentionDays = eventsRetentionDays == null ? 30 : eventsRetentionDays;
         eventsStream = eventsStream == null || eventsStream.isBlank() ? "waf:events" : eventsStream;
+        alerts = alerts == null ? new Alerts(null, null, null, null, null, null) : alerts;
     }
 }

@@ -221,7 +221,7 @@ function Routes({ d, update }: Props) {
   const [id, setId] = useState("");
   const routes = d.routes ?? {};
   return (
-    <Section title="Per-route overrides" hint="Route ids come from the gateway's spring.cloud.gateway routes (the test setup uses protected-api).">
+    <Section title="Per-route overrides" hint="Route ids come from the gateway's spring.cloud.gateway routes (the test setup uses protected-api). JWT validation (waf.jwt.<route>) and OpenAPI positive security (waf.openapi.<route>) are set in the gateway's application.yml, because they reference keys and files on the gateway host.">
       {Object.keys(routes).length > 0 && (
         <div className="table-wrap" style={{ marginBottom: 12 }}>
           <table>

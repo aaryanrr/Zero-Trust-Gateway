@@ -39,6 +39,7 @@ public enum EngineRules {
     RATE_LIMIT_EXCEEDED(200140, "Rate limit exceeded", Category.RATE_LIMIT, Severity.CRITICAL, 1),
     HONEYPOT(200150, "Honeypot path requested", Category.BOT, Severity.CRITICAL, 1),
     BOT_CHALLENGE_FAILED(200160, "Bot challenge required", Category.BOT, Severity.WARNING, 1),
+    BOT_EMPTY_USER_AGENT(200161, "Request without User-Agent", Category.BOT, Severity.CRITICAL, 1),
     JWT_INVALID(200170, "Missing or invalid JWT", Category.POSITIVE_SECURITY, Severity.CRITICAL, 1),
     OPENAPI_VIOLATION(200180, "Request does not match the API specification", Category.POSITIVE_SECURITY, Severity.CRITICAL, 1),
     FILE_TYPE_MISMATCH(200190, "Uploaded file content does not match its type", Category.FILE_UPLOAD, Severity.CRITICAL, 1),

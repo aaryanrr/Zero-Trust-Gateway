@@ -1,5 +1,6 @@
 package com.waf.zerotrustgateway.admin.config;
 
+import com.waf.zerotrustgateway.admin.alerts.AlertService;
 import com.waf.zerotrustgateway.admin.audit.AuditService;
 import com.waf.zerotrustgateway.admin.events.EventService;
 import com.waf.zerotrustgateway.admin.liveconfig.ConfigService;
@@ -31,6 +32,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.web.reactive.function.client.WebClient;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AdminProperties.class)
@@ -86,8 +88,9 @@ class AdminConfiguration {
     /** Runs after Flyway has migrated the database. */
     @Bean
     ApplicationRunner adminStartup(UserRepository users, PasswordHasher hasher, AdminProperties properties,
-            ConfigService configs, EventService events) {
+            ConfigService configs, EventService events, AlertService alerts) {
         return args -> {
+            alerts.start();
             BootstrapAdmin.run(users, hasher, properties);
             configs.startSync();
             events.start();
@@ -105,8 +108,14 @@ class AdminConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    EventService eventService(DatabaseClient db, ReactiveStringRedisTemplate redis, AdminProperties properties) {
-        return new EventService(db, redis, properties.eventsStream(), properties.eventsRetentionDays());
+    EventService eventService(DatabaseClient db, ReactiveStringRedisTemplate redis, AdminProperties properties,
+            AlertService alerts) {
+        return new EventService(db, redis, properties.eventsStream(), properties.eventsRetentionDays(), alerts::record);
+    }
+
+    @Bean(destroyMethod = "close")
+    AlertService alertService(AdminProperties properties) {
+        return new AlertService(properties.alerts(), WebClient.builder());
     }
 
     /** The configured key, or one kept in a file next to the app (created with owner-only permissions). */

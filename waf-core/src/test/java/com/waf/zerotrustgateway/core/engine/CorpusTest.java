@@ -92,9 +92,10 @@ class CorpusTest {
             case "form" -> builder.body("application/x-www-form-urlencoded", "comment=" + encode(payload));
             case "xml" -> builder.body("application/xml", payload);
             case "filename" -> builder.body("multipart/form-data; boundary=XB",
-                    multipart("filename=\"" + payload + "\"", "data"));
+                    // Empty content: the name alone is under test (contents are checked against names separately).
+                    multipart("filename=\"" + payload + "\"", ""));
             case "filecontent" -> builder.body("multipart/form-data; boundary=XB",
-                    multipart("filename=\"upload.jpg\"", payload));
+                    multipart("filename=\"upload.txt\"", payload));
             case "ua" -> userAgent = payload;
             case "referer" -> builder.header("Referer", payload);
             case "cookie" -> builder.header("Cookie", payload);

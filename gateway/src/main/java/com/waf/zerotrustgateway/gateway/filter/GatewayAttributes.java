@@ -23,6 +23,8 @@ public final class GatewayAttributes {
     public static final String GEO = PREFIX + "geo";
     /** Rate-limit/ban subject: the client IP, IPv6 cut to its prefix. */
     public static final String SUBJECT = PREFIX + "subject";
+    /** The buffered request as inspected ({@code HttpRequestData}), for later positive-security checks. */
+    public static final String REQUEST_DATA = PREFIX + "requestData";
 
     private GatewayAttributes() {
     }

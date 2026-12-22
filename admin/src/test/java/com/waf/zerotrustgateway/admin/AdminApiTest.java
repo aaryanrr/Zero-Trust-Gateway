@@ -42,9 +42,20 @@ class AdminApiTest {
     private static final String CHANGED = "Changed-Passw0rd-456!";
     private static final Totp TOTP = new Totp(Clock.systemUTC());
 
+    /** Stands in for Slack: keeps what the alert service posts. */
+    static final java.util.concurrent.CopyOnWriteArrayList<String> WEBHOOK_POSTS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    static final reactor.netty.DisposableServer WEBHOOK = reactor.netty.http.server.HttpServer.create()
+            .host("127.0.0.1").port(0)
+            .route(r -> r.post("/hook", (req, res) -> req.receive().aggregate().asString()
+                    .doOnNext(WEBHOOK_POSTS::add).then(res.status(200).send())))
+            .bindNow();
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         TestInfra.register(registry);
+        registry.add("admin.alerts.webhook-url", () -> "http://127.0.0.1:" + WEBHOOK.port() + "/hook");
+        registry.add("admin.alerts.interval", () -> "1s");
+        registry.add("admin.alerts.panel-url", () -> "https://waf.example");
         registry.add("admin.initial-admin-password", () -> INITIAL);
         registry.add("admin.cookie-secure", () -> "false");
         registry.add("admin.secret-key", () -> "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
@@ -272,6 +283,9 @@ class AdminApiTest {
         assertThat(stats.get("actions").get(0).get("key").asString()).isEqualTo("BLOCKED");
         assertThat(stats.get("ips").get(0).get("ip").asString()).isEqualTo("192.0.2.55");
         assertThat(admin.ok(admin.get("/api/stats/last-hour")).get("perMinute").size()).isEqualTo(60);
+        // The block also produced a webhook summary.
+        eventually(() -> WEBHOOK_POSTS.stream().anyMatch(p -> p.contains("1 security events (1 blocked)")
+                && p.contains("192.0.2.55 (GB): 1") && p.contains("140100 SQL injection") && p.contains("https://waf.example/events")));
     }
 
     @Test
