@@ -35,3 +35,12 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Local secrets ###
+.env
+*.env.local
+
+### Frontend (phase 4) ###
+node_modules/
+data/
+dump.rdb

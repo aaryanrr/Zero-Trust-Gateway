@@ -1,0 +1,35 @@
+# Zero Trust Gateway (data plane) without Docker.
+#   sudo useradd --system --home /opt/waf --shell /usr/sbin/nologin waf
+#   sudo install -o waf -g waf -d /opt/waf /opt/waf/data
+#   sudo cp gateway/build/libs/gateway-*-SNAPSHOT.jar /opt/waf/gateway.jar
+#   sudo cp deploy/systemd/waf-gateway.service /etc/systemd/system/
+#   sudo install -m 600 /dev/null /etc/waf/gateway.env   # then put the variables in it
+#   sudo systemctl daemon-reload && sudo systemctl enable --now waf-gateway
+[Unit]
+Description=Zero Trust Gateway (WAF)
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+User=waf
+Group=waf
+WorkingDirectory=/opt/waf
+# REDIS_PASSWORD, WAF_UPSTREAM_URI, WAF_MODE, WAF_TRUSTED_PROXIES, ABUSEIPDB_API_KEY, ...
+EnvironmentFile=/etc/waf/gateway.env
+Environment=WAF_FEED_CACHE_DIR=/opt/waf/data/feeds
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError -jar /opt/waf/gateway.jar
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/waf/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

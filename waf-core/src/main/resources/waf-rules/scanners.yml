@@ -1,0 +1,30 @@
+# Security scanners and out-of-band testing infrastructure (110xxx).
+rules:
+  - id: 110100
+    name: Security scanner User-Agent
+    category: SCANNER
+    severity: CRITICAL
+    targets: ["HEADERS:user-agent"]
+    contains: [sqlmap, nikto, nmap, masscan, nuclei, acunetix, netsparker, invicti, wpscan, dirbuster, gobuster,
+               feroxbuster, dirsearch, "fuzz faster u fool", ffuf, wfuzz, zgrab, havij, w3af, openvas, nessus,
+               appscan, webinspect, arachni, skipfish, jaeles, hydra, commix, xsstrike, dalfox, whatweb, zmeu,
+               morfeus, jorgee, fimap, paros, bsqlbf, mysqloit, pangolin, sqlninja, webshag, wapiti,
+               burpcollaborator, ".nasl", interactsh, "owasp zap", "zaproxy", "nessus", "qualys", "netlab360",
+               "masscan-ng", "censysinspect", "xfa1"]
+
+  - id: 110110
+    name: Security scanner header
+    category: SCANNER
+    severity: CRITICAL
+    targets: [HEADER_NAMES]
+    transforms: [lowercase]
+    regex: '^(?:acunetix-[\w-]+|x-scanner|x-wipp|x-originating-scanner|burp-[\w-]+|x-burp-[\w-]+)$'
+
+  - id: 110120
+    name: Out-of-band interaction domain
+    category: SCANNER
+    severity: CRITICAL
+    targets: [ARGS, COOKIES, HEADERS, PATH, BODY_RAW]
+    transforms: [urlDecodeUni, lowercase]
+    regex: '\b[\w-]+\.(?:burpcollaborator\.net|oastify\.com|oast\.(?:pro|live|site|online|fun|me)|interact\.sh|interactsh\.com|dnslog\.cn|ceye\.io|requestbin\.net|canarytokens\.com|pipedream\.net|webhook\.site)\b'
+    prefilter: ["burpcollaborator", "oastify", "oast.", "interact", "dnslog", "ceye", "requestbin", "canarytokens", "pipedream", "webhook.site"]

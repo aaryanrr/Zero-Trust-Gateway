@@ -1,0 +1,49 @@
+# Header injection and request routing abuse (180xxx).
+rules:
+  - id: 180100
+    name: CRLF injection - header or status line injected
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    # Not ARGS: multi-line form fields legitimately contain "\nLocation: Paris".
+    targets: [QUERY_STRING, PATH, COOKIES]
+    transforms: [urlDecodeRepeated]
+    regex: '(?i)(?:[\r\n]\s*(?:set-cookie|location|content-(?:type|length|disposition)|refresh|access-control-allow-[\w-]+|transfer-encoding|x-[\w-]+)\s*:|[\r\n]\s*http/\d(?:\.\d)?\s+\d{3})'
+
+  - id: 180110
+    name: Host header injection - invalid characters
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: ["HEADERS:host"]
+    regex: '[\s/@\\?#%<>"''`]'
+
+  - id: 180120
+    name: URL override header (X-Original-URL / X-Rewrite-URL)
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: [HEADER_NAMES]
+    transforms: [lowercase]
+    regex: '^(?:x-original-url|x-rewrite-url|x-override-url)$'
+
+  - id: 180121
+    name: HTTP method override header
+    category: HEADER_INJECTION
+    severity: WARNING
+    targets: [HEADER_NAMES]
+    transforms: [lowercase]
+    regex: '^(?:x-http-method-override|x-http-method|x-method-override)$'
+
+  - id: 180130
+    name: Mail command injection (SMTP/IMAP after a line break)
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
+    transforms: [urlDecodeRepeated, removeNulls]
+    regex: '(?i)[\r\n]\s*(?:(?:rcpt\s+to|mail\s+from)\s*:|(?:helo|ehlo)\s+[\w.-]+\s*(?:[\r\n]|$)|(?:data|quit|rset|starttls)\s*(?:[\r\n]|$)|[a-z]?\d{1,4}\s+(?:capability|fetch|login|select|examine|logout|starttls|append|store|uid|copy|list|lsub|status)\b)'
+
+  - id: 180131
+    name: CRLF injection with Unicode characters whose low byte is CR or LF
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: [REQUEST_URI_RAW, BODY_RAW]
+    # %E5%98%8A / %E5%98%8D: some servers keep only the low byte and emit a raw line break
+    regex: '(?i)%e5%98%8[ad](?:%e5%98%8[ad])?[\w-]+(?:%3a|:)'

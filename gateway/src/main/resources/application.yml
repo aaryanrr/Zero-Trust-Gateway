@@ -1,0 +1,221 @@
+# ==========================================================================
+# Zero Trust Gateway - data plane
+# Every value can be overridden with an environment variable, e.g.
+#   WAF_UPSTREAM_URI=http://backend:28480  WAF_MODE=BLOCK
+# ==========================================================================
+spring:
+  application:
+    name: zero-trust-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:28479}
+      password: ${REDIS_PASSWORD:waf-dev-redis-password}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # The WAF writes X-Forwarded-* itself (ClientIdentityFilter). The built-in filters append
+          # to client-supplied values, which would pass spoofed addresses to the backend.
+          x-forwarded:
+            enabled: false
+          forwarded:
+            enabled: false
+          routes:
+            - id: protected-api
+              # Where traffic goes once it passes inspection
+              uri: ${WAF_UPSTREAM_URI:http://localhost:28480}
+              predicates:
+                - Path=/api/v1/**
+            # Everything else still goes through the WAF (so scanners hit honeypots, bans and
+            # rate limits) and then gets 404 here, without reaching a backend.
+            - id: not-found
+              uri: no://op
+              order: 2147483647
+              predicates:
+                - Path=/**
+              filters:
+                - SetStatus=404
+
+server:
+  port: ${WAF_PORT:28490}
+  # Never let the framework rewrite the request from forwarded headers: the WAF decides what to trust.
+  forward-headers-strategy: none
+
+waf:
+  # OFF | DETECT | BLOCK. Start in DETECT, watch for false positives, then switch to BLOCK.
+  mode: ${WAF_MODE:DETECT}
+  # Only these peers may set the client IP through X-Forwarded-For. Put your nginx here.
+  # Comma-separated in the env var: WAF_TRUSTED_PROXIES=127.0.0.1,::1,10.0.0.0/24
+  trusted-proxies: ${WAF_TRUSTED_PROXIES:127.0.0.1,::1}
+  # 1 = fewest false positives ... 4 = strictest. Raise it once PL1 runs clean in DETECT mode.
+  paranoia-level: ${WAF_PARANOIA_LEVEL:1}
+  # Rule scores: CRITICAL 5, ERROR 4, WARNING 3, NOTICE 2. A request at or above this is an attack.
+  anomaly-threshold: ${WAF_ANOMALY_THRESHOLD:5}
+  # Bodies are buffered for inspection; anything larger gets 413 (also in DETECT mode).
+  max-body-bytes: ${WAF_MAX_BODY_BYTES:1048576}
+  protocol:
+    allowed-methods: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]
+    allowed-content-types:
+      - application/json
+      - application/x-www-form-urlencoded
+      - multipart/form-data
+      - text/plain
+      - application/xml
+      - text/xml
+    allowed-charsets: [utf-8, us-ascii, iso-8859-1]
+    # Host header values to accept (no port). Empty accepts any; set it to your domain(s).
+    allowed-hosts: []
+    max-uri-length: 4096
+    max-headers: 100
+    max-ranges: 5
+  # Per-route overrides, by route id: mode, paranoia-level, anomaly-threshold.
+  routes: {}
+  #   protected-api:
+  #     mode: BLOCK
+  # Switch rules off where they cause false positives, as narrowly as you can.
+  exclusions: []
+  #   - rule-ids: [150130]
+  #     path-prefix: /api/v1/supplements/reviews
+  #     targets: ["ARGS:review"]
+  rules:
+    # Your own rule files or directories of *.yml files (same format as the built-in rules).
+    extra-locations: []
+    disabled-ids: []
+  # Static allow/deny lists (addresses or CIDR). The admin panel manages its own on top.
+  # Allow-listed clients skip reputation, geo, rate limits and bans; they are still inspected.
+  ip-lists:
+    allow: []
+    deny: []
+  rate-limit:
+    enabled: ${WAF_RATE_LIMIT_ENABLED:true}
+    # IPv6 clients are counted per /64, so rotating addresses inside one network does not help.
+    ipv6-prefix: 64
+    # If Redis is down: true = let traffic through, false = answer 503.
+    fail-open: true
+    rules:
+      - id: global
+        limit: 600
+        window-seconds: 60
+      - id: login
+        path-prefix: /api/v1/auth/login
+        methods: [POST]
+        limit: 10
+        window-seconds: 60
+        action: BAN
+        ban-seconds: 900
+  # Repeat offenders: this many blocked requests within the window bans the client.
+  # Each further ban within a week doubles, up to max-ban-seconds.
+  auto-ban:
+    enabled: true
+    strike-threshold: 10
+    strike-window-seconds: 300
+    ban-seconds: 900
+    max-ban-seconds: 604800
+  # Country / ASN lookup from local .mmdb files (MaxMind GeoLite2 or DB-IP Lite). Optional.
+  geo:
+    country-db: ${WAF_GEO_COUNTRY_DB:}
+    asn-db: ${WAF_GEO_ASN_DB:}
+    blocked-countries: []
+    allowed-countries: []
+    blocked-asns: []
+  reputation:
+    cache-dir: ${WAF_FEED_CACHE_DIR:./data/feeds}
+    feeds:
+      - name: firehol-level1
+        url: https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset
+        refresh: 6h
+      - name: spamhaus-drop-v4
+        url: https://www.spamhaus.org/drop/drop_v4.json
+        refresh: 12h
+      - name: spamhaus-drop-v6
+        url: https://www.spamhaus.org/drop/drop_v6.json
+        refresh: 12h
+      - name: et-compromised
+        url: https://rules.emergingthreats.net/blockrules/compromised-ips.txt
+        refresh: 12h
+      # Tor exit nodes. Off by default: blocking Tor is a policy decision, not a security fix.
+      - name: tor-exits
+        url: https://check.torproject.org/torbulkexitlist
+        refresh: 1h
+        enabled: ${WAF_BLOCK_TOR:false}
+    abuseipdb:
+      # Free key from https://www.abuseipdb.com/register. Without it AbuseIPDB is off.
+      api-key: ${ABUSEIPDB_API_KEY:}
+      blacklist-confidence: 90
+      blacklist-refresh: 6h
+      check-enabled: true
+      check-daily-budget: 900
+      min-score: 75
+      cache-ttl: 24h
+  bot:
+    # Paths no real visitor requests. A client asking for one is banned at once.
+    honeypot-paths:
+      - /.env
+      - /.git/config
+      - /wp-login.php
+      - /xmlrpc.php
+      - /phpmyadmin
+      - /.aws/credentials
+      - /actuator/env
+    # Paths where browsers must pass a short proof-of-work check first (e.g. /login).
+    challenge-path-prefixes: []
+    challenge-difficulty: 16
+    block-empty-user-agent: ${WAF_BLOCK_EMPTY_UA:true}
+    # Signs challenges and passes. Empty: generated once and shared by all gateways through Redis.
+    challenge-secret: ${WAF_CHALLENGE_SECRET:}
+  # Bearer-token validation per route id. Example:
+  # jwt:
+  #   protected-api:
+  #     jwks-uri: https://auth.example.com/.well-known/jwks.json   # or secret: (HS256, 32+ chars)
+  #     issuer: https://auth.example.com/
+  #     audience: shop-api
+  #     exclude-paths: [/api/v1/auth/login, /api/v1/supplements]
+  # Positive security per route id: only what the OpenAPI 3 document describes is allowed.
+  # openapi:
+  #   protected-api:
+  #     spec: ./openapi.yaml          # or classpath:..., file:...
+  #     base-path: /api/v1            # default: the first server URL's path
+  response:
+    security-headers: true
+    remove-headers: [Server, X-Powered-By, X-AspNet-Version, X-AspNetMvc-Version]
+    # OFF | LOG | MASK (card numbers) | BLOCK (replace the response with 502)
+    data-leak-action: ${WAF_DATA_LEAK_ACTION:LOG}
+    inspect-max-bytes: 262144
+  live-config:
+    enabled: true
+    poll-interval: 30s
+  events:
+    redis-stream:
+      # The admin panel reads events from here. If Redis is down, events still go to the log.
+      enabled: ${WAF_EVENTS_REDIS_ENABLED:true}
+      key: waf:events
+      max-length: 100000
+
+# Actuator runs on its own port bound to loopback, so it is never reachable through the WAF port.
+management:
+  server:
+    port: ${WAF_MANAGEMENT_PORT:28590}
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.waf.zerotrustgateway: INFO
+---
+# Verbose routing logs. TRACE prints request headers (cookies, tokens), so it is opt-in:
+#   SPRING_PROFILES_ACTIVE=dev
+spring:
+  config:
+    activate:
+      on-profile: dev
+logging:
+  level:
+    com.waf.zerotrustgateway: DEBUG
+    org.springframework.cloud.gateway: TRACE

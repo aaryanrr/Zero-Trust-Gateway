@@ -1,0 +1,263 @@
+# where<TAB>payload. No line may reach the anomaly threshold at paranoia level 1.
+q	whey protein
+q	creatine monohydrate 500g
+q	O'Brien
+q	Rock 'n' roll vitamins
+q	50% off
+q	100% natural
+q	fish & chips
+q	salt & pepper
+q	Tom & Jerry's
+q	C++ programming
+q	select a size
+q	Please select one from the list
+q	I can't sleep (8 hours is not enough)
+q	sleep aid
+q	union of nutrients
+q	"best" or "worst"?
+q	It's 'good' and 'cheap'
+q	alert me when back in stock
+q	please confirm (by email)
+q	eval (annual)
+q	1 or 2 scoops
+q	email@example.com
+q	https://www.example.com/products?id=5
+q	https://www.youtube.com/watch?v=dQw4w9WgXcQ
+q	http://example.com/a/b
+q	<3 love it
+q	<b>bold</b> text
+q	<p>Hello <em>world</em></p>
+q	<a href="https://example.com">link</a>
+q	5 > 3 and 2 < 4
+q	x = y + z
+q	SELECT your flavour
+q	drop by anytime
+q	DROP-shipping
+q	delete my account please
+q	update: works great
+q	Insert coin
+q	Order by price
+q	group by brand
+q	I said; cat food is great
+q	dogs; cat lovers too
+q	the cat sat on the mat
+q	Price: $5 (was $10)
+q	$(5.99)
+q	50 & 60 kg
+q	size=M&color=red
+q	cats & dogs | birds
+q	Q&A
+q	AT&T
+q	R&D; ping me later
+q	Who am I? whoami
+q	id: 12345
+q	I'd like it
+q	O'Neil and O'Brien
+q	'quoted' and fine
+q	(optional) and more
+q	(see below) or call 555-1234
+q	Rating (5/5) or better!
+q	Use code SAVE10 at checkout
+q	#1 best seller
+q	Version 2.0 (beta)
+q	user's guide -- read first
+q	It's great --
+q	the "best"-- product
+q	mail@domain.co.uk
+q	+1 (555) 123-4567
+q	New York, NY 10001
+q	1,234.56
+q	2024-01-01T10:00:00Z
+q	https://cdn.example.com/img/a.png?w=200&h=100
+q	I love the "online" store
+q	a/b/c
+q	...and then it worked
+q	wait... / done
+q	1/2 cup
+q	3 pack (12 oz)
+q	café au lait
+q	日本語のレビュー
+q	Ünïcödé text
+q	😀 great product
+q	emoji 👍🏽
+q	{"not": "json in query"}
+q	[1,2,3]
+q	a=b
+q	Hello\nWorld
+q	C:\Users\Public\Documents
+q	my .env file
+q	I use bash every day
+q	python 3 tutorial
+q	curl up with a book
+q	type of protein
+q	echo chamber
+q	tail of the dog; head of the class
+q	Buy more; pay less
+q	Tasty; more $5 deals
+q	I'd buy again; 10/10
+q	good stuff|recommend
+q	price&quantity
+q	10' x 12' room or 3m = 10ft
+q	Get 2 for 1 = deal
+q	Javascript: the good parts
+q	alert: low stock
+q	use eval() carefully
+q	Load file from disk
+q	SELECT the best option FROM our range
+q	Order #12345 -- shipped
+q	Script writing tips
+q	{{ not a template
+q	${price} placeholder
+q	50 stars * 2 = 100
+q	user@host:~$ ls
+q	me & you; forever
+q	Copy & paste
+q	read the docs/index
+q	100/100
+q	-1
+q	0
+q	true
+q	null
+q	https://example.com/file.php
+q	report-2024.pdf
+q	drop table tennis
+q	Insert into cart
+json	Great product! Would buy again.
+json	Line one\nLine two\nLocation: Paris
+json	Use 2 scoops (60g) with water or milk = 1 serving
+json	<p>Nice <strong>product</strong></p>
+json	See https://example.com/review?id=1&ref=2
+json	My email is test@example.com
+json	I'm 6'2" and 200 lbs
+json	Tastes like chocolate; mixes well. 5/5
+json	I had 3 servings (morning, noon & night) and felt great!
+json	Was it worth it? Yes -- totally.
+json	Shipping took 3-5 days; packaging was fine.
+jsonraw	{"items":[{"id":1,"qty":2}],"coupon":"SAVE10","note":"Leave at door; ring bell"}
+jsonraw	{"query": {"brand": "Optimum", "price": {"min": 10, "max": 50}}}
+jsonraw	{"description":"Use with care -- not for kids"}
+jsonraw	{"html":"<p>Hi <a href=\"https://x.com\">there</a></p>"}
+jsonraw	{"price":"$19.99","discount":"20%"}
+jsonraw	{"@context":"https://schema.org","@type":"Product","name":"Whey"}
+jsonraw	{"username":"admin","password":"P@ssw0rd!; DROP"}
+jsonraw	{"tags":["vegan","gluten-free","keto"],"rating":4.5,"verified":true}
+jsonraw	{"address":{"line1":"12 Main St.","line2":"Apt #4","city":"Springfield","zip":"12345"}}
+jsonraw	{"filter":{"and":[{"price":{"gte":10}},{"brand":"X"}]}}
+form	John O'Reilly
+form	Address: 12 Main St.\r\nApt 4
+form	I'd recommend it to anyone & everyone!
+ua	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
+ua	Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15
+ua	Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1
+ua	Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0
+ua	Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.144 Mobile Safari/537.36
+ua	Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
+ua	curl/8.5.0
+ua	PostmanRuntime/7.36.0
+ua	python-requests/2.31.0
+ua	okhttp/4.12.0
+ua	Mozilla/5.0 (Windows NT 6.1; WOW64; Trident/7.0; rv:11.0) like Gecko
+ua	Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)
+referer	https://shop.example.com/search?q=whey+protein&sort=price_asc
+referer	https://www.google.com/
+cookie	session=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U; theme=dark; _ga=GA1.2.1234567890.1700000000
+cookie	cart=%7B%22items%22%3A%5B1%2C2%5D%7D; consent=yes
+cookie	JSESSIONID=8F1C2D3E4B5A69788796A5B4C3D2E1F0; lang=en-US
+path	receipt-2024-001.pdf
+path	my%20receipt.pdf
+path	invoice_v2.final.PDF
+path	2024/03/receipt.txt
+filename	photo.jpg
+filename	report.pdf
+filename	avatar.png
+filename	data.csv
+filename	résumé.docx
+filename	IMG_20240101_120000.HEIC
+filecontent	hello, this is a plain text attachment
+qname	filter[brand]
+qname	sort
+qname	page[size]
+qname	utm_source
+qname	items[0][id]
+xml	<order><item id="1">Whey</item></order>
+xml	<?xml version="1.0" encoding="UTF-8"?><note><to>Ann</to><body>Hi &amp; bye</body></note>
+# --- second batch, written after tuning ---
+q	Can't wait to try it -- 10/10!
+q	The 'Pro' and 'Elite' versions
+q	(1) mix, (2) shake, (3) drink
+q	Tom's & Jerry's
+q	Size: XL; Color: Navy
+q	cmd + shift + p
+q	I/O performance
+q	10:30am-11:00am
+q	$100 or less
+q	less than $50; more than $20
+q	Buy now & save 20%!
+q	Mon-Fri: 9-5
+q	a+b=c
+q	Use promo 'SAVE20' or 'SAVE30'
+q	Stars: 4/5 -- would recommend
+q	5' 11" tall
+q	Gluten-free (certified) & vegan
+q	Ready in 5 min; enjoy!
+q	Reply ASAP; thanks
+q	https://example.com/path/to/page.html#section-2
+q	http://localhost.example.com
+q	Visit http://10times.com
+q	192.168.1.1 is my router
+q	I ate 2 bars and 1 shake = 400 kcal
+q	Echo Dot review
+q	The ID field
+q	function(x) { return x; }
+q	if (a && b) {}
+q	Can I order 2? And 3?
+q	He said "yes" and left
+q	Price (USD) = 10
+q	great for <500 calories
+q	1 < 2 > 0
+q	<<awesome>>
+q	[b]bold[/b] BBCode
+q	![image](https://x.com/a.png)
+q	<i>italic</i> and <u>underline</u>
+q	10 % 3 = 1
+q	rm -rf is dangerous
+q	Using Node.js; npm install
+q	Python 3.12; pip install x
+json	Honestly the best -- or close to it -- I've tried.
+json	Mixed it with oat milk & honey; 10/10 would buy again
+json	"Smooth" and "creamy" are the words
+json	Read the label (it's on the back) and follow it
+
+# Batch 3: aimed at the base64, custom-header, form-body and new XSS/SQL rules (written before
+# running them).
+q64	{"page":2,"sort":"price","filters":["vegan","gluten-free"]}
+q64	Hello, world! How are you today?
+q64	https://shop.example.com/products?id=42&ref=newsletter
+q64	<b>Best seller</b> - 20% off
+q	c3VwZXJzZWNyZXR0b2tlbjEyMw
+q	dGhpcyBpcyBhIHRlc3Q=
+header:X-Api-Key	demo-client-0042-acme-mobile-app
+header:X-Client-Version	2.14.1 (build 8812; iOS 17.2)
+header:X-Request-Context	{"tenant":"acme","locale":"en-US","features":["beta"]}
+header:X-Forwarded-Client-Cert	Hash=1f2a;Subject="CN=client";URI=spiffe://cluster.local/ns/default/sa/app
+header:X-Search	select a size or colour
+header:X-Notes	Leave at the door; code is 4521#
+header:X-Signature	t=1735000000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+header:X-Return-To	/account/orders?page=2&sort=-date
+q	Price alert (weekly)
+q	Set an alert (daily) for refills
+q	Please confirm (yes/no)
+qraw	onboarding=document.pdf&online=true&onsale=1
+qraw	status=ongoing&confirm=yes
+formraw	name=Ann&comment=Love+it%21+5%2F5&rating=5
+formraw	q=fish+%26+chips&sort=asc
+form	Tom & Jerry's <3 favourite: vitamin C & zinc
+form	Hi team,\nData from last week is attached.\nThanks
+form	Order #4521; quit smoking pack, 2x
+q	Rock 'n' roll or if you prefer jazz
+q	12:30:00:= is not a time format
+json	Windows path C:\\Users\\Ann\\Documents\\receipt.pdf
+json	Server-side includes look like <!-- comment --> in HTML
+xml	<order xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://shop.example.com/order order.xsd"><item sku="A1" qty="2"/></order>
+q	100% natural, 0% sugar
+q	set /a is a batch command (documentation search)

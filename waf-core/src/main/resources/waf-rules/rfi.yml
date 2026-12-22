@@ -1,0 +1,26 @@
+# Remote file inclusion and dangerous stream wrappers (121xxx).
+rules:
+  - id: 121100
+    name: Remote file inclusion - dangerous URL scheme
+    category: RFI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, trim]
+    regex: '(?i)^(?:php|expect|phar|zip|compress\.zlib|compress\.bzip2|glob|data|file|gopher|dict|jar|netdoc|tftp|ldap|ssh2(?:\.\w+)?|rar|ogg)://'
+
+  - id: 121110
+    name: Remote file inclusion - PHP stream wrapper
+    category: RFI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, lowercase]
+    regex: 'php://(?:filter|input|fd|memory|temp|stdin)'
+
+  - id: 121120
+    name: Remote file inclusion - URL ending in '?' (paranoia 2)
+    category: RFI
+    severity: WARNING
+    paranoia: 2
+    targets: [ARGS, HEADERS_CUSTOM]
+    transforms: [urlDecodeUni, trim]
+    regex: '(?i)^(?:https?|ftps?)://[^/?#]+(?:/[^?#]*)?\?+$'

@@ -1,0 +1,58 @@
+# XML external entities and XInclude (160xxx). Inspected in the raw body, whatever its declared type.
+rules:
+  - id: 160100
+    name: XXE - entity declaration
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, HEADERS_CUSTOM, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)<!ENTITY\b'
+
+  - id: 160110
+    name: XXE - DOCTYPE with external or internal subset
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, HEADERS_CUSTOM, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)<!DOCTYPE\s+[\w:.-]+\s*(?:\[|(?:SYSTEM|PUBLIC)\b)'
+
+  - id: 160120
+    name: XXE - external identifier with a dangerous scheme
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, HEADERS_CUSTOM, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)\b(?:SYSTEM|PUBLIC\s+"[^"]*")\s+["''](?:file|https?|ftp|php|expect|jar|netdoc|gopher|data):'
+
+  - id: 160130
+    name: XInclude
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, HEADERS_CUSTOM, FILES_CONTENT]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)(?:<[\w-]+:include\b[^>]*\bhref\s*=|www\.w3\.org/2001/XInclude)'
+
+  - id: 160140
+    name: XML in UTF-7 (hides markup from text filters)
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS, HEADERS_CUSTOM]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)(?:<\?xml[^>]{0,200}encoding\s*=\s*["'']?utf-?7|\+ADw(?:-|AIQ|AD8))'
+
+  - id: 160141
+    name: XML schema include or import from a remote location
+    category: XXE
+    severity: CRITICAL
+    targets: [BODY_RAW, ARGS]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)<\s*xsd?:(?:include|import|redefine|override)\b[^>]{0,300}\bschemaLocation\s*=\s*["''](?:https?|ftp|file|jar|netdoc|gopher)://'
+
+  - id: 160142
+    name: XML schemaLocation pointing to a remote URL
+    category: XXE
+    severity: WARNING
+    paranoia: 2
+    targets: [BODY_RAW]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)\b(?:schemaLocation|noNamespaceSchemaLocation)\s*=\s*["''][^"'']{0,200}(?:https?|ftp|file)://'

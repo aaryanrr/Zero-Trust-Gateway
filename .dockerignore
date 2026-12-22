@@ -1,0 +1,11 @@
+.git
+.gradle
+**/build
+**/node_modules
+admin-ui/dist
+data
+.env
+*.log
+dump.rdb
+.idea
+.vscode

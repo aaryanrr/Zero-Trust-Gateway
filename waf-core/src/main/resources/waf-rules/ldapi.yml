@@ -1,0 +1,18 @@
+# LDAP injection (142xxx).
+rules:
+  - id: 142100
+    name: LDAP injection - filter manipulation
+    category: LDAPI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
+    transforms: [urlDecodeUni, removeNulls, compressWhitespace]
+    regex: '(?:\*\s*\)\s*\(+\s*(?:[|&!]|[\w-]+\s*[~<>]?=)|[\w*]\)\s*\(\s*[|&!]\s*[()]|\)\s*\(\s*\|\s*\(\s*[\w-]+\s*=|\(\s*[|&]\s*\(\s*[\w-]+\s*=\s*\*\s*\))'
+    prefilter: [["("], [")"]]
+
+  - id: 142110
+    name: LDAP extensible-match filter
+    category: LDAPI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeUni, removeNulls]
+    regex: '(?i)\b[a-z][\w-]*(?::dn)?:\d+(?:\.\d+){2,}:='

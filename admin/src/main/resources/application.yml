@@ -1,0 +1,67 @@
+# ==========================================================================
+# Zero Trust Gateway - control plane (admin API + UI)
+# ==========================================================================
+spring:
+  application:
+    name: zero-trust-admin
+  jackson:
+    deserialization:
+      # The UI sends partial objects; missing numbers mean "not set", not an error.
+      fail-on-null-for-primitives: false
+      fail-on-unknown-properties: false
+  r2dbc:
+    url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:28432}/${POSTGRES_DB:waf}
+    username: ${POSTGRES_USER:waf}
+    password: ${POSTGRES_PASSWORD:waf-dev-password}
+  # Flyway needs JDBC, so it gets its own connection settings. No JDBC DataSource is created.
+  flyway:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:28432}/${POSTGRES_DB:waf}
+    user: ${POSTGRES_USER:waf}
+    password: ${POSTGRES_PASSWORD:waf-dev-password}
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:28479}
+      password: ${REDIS_PASSWORD:waf-dev-redis-password}
+
+server:
+  # Loopback only. Publish it through nginx (TLS, and optionally an IP allowlist).
+  address: ${ADMIN_ADDRESS:127.0.0.1}
+  port: ${ADMIN_PORT:28491}
+  forward-headers-strategy: none
+
+admin:
+  # Your nginx. Only these peers may set the client IP (used for audit and sign-in throttling).
+  trusted-proxies: ${ADMIN_TRUSTED_PROXIES:127.0.0.1,::1}
+  # base64 of 32 random bytes (openssl rand -base64 32). Encrypts TOTP secrets in the database.
+  # If unset, one is generated into secret-key-file on first start: back that file up.
+  secret-key: ${ADMIN_SECRET_KEY:}
+  secret-key-file: ${ADMIN_SECRET_KEY_FILE:./data/admin-secret.key}
+  # Session cookie only over HTTPS (browsers treat http://localhost as secure, so local use works).
+  cookie-secure: ${ADMIN_COOKIE_SECURE:true}
+  session-idle-timeout: 30m
+  session-max-age: 12h
+  # Password of the first 'admin' account. Random and printed to the log once if unset.
+  initial-admin-password: ${ADMIN_INITIAL_PASSWORD:}
+  # Extra Origins allowed to call the API (normally only the panel's own host).
+  allowed-origins: []
+  events-retention-days: ${ADMIN_EVENTS_RETENTION_DAYS:30}
+  # Summaries of blocks and bans to Slack, Discord, Teams or any JSON webhook. Off without a URL.
+  alerts:
+    webhook-url: ${ADMIN_ALERT_WEBHOOK_URL:}
+    format: ${ADMIN_ALERT_FORMAT:SLACK}        # SLACK | DISCORD | TEAMS | JSON
+    interval: ${ADMIN_ALERT_INTERVAL:5m}       # at most one message per interval
+    min-events: ${ADMIN_ALERT_MIN_EVENTS:1}
+    actions: [BLOCKED, BANNED]
+    # Your panel's public address, linked from the message (e.g. https://waf-admin.example.com)
+    panel-url: ${ADMIN_PUBLIC_URL:}
+
+management:
+  server:
+    port: ${ADMIN_MANAGEMENT_PORT:28591}
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,info

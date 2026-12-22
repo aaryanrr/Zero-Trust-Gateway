@@ -1,0 +1,32 @@
+# Malicious file uploads (125xxx). Content-type and magic-byte checks come in phase 5.
+rules:
+  - id: 125100
+    name: Upload - executable or server-side script extension
+    category: FILE_UPLOAD
+    severity: CRITICAL
+    targets: [FILES]
+    transforms: [urlDecodeUni, unicodeNormalize, lowercase, trim]
+    regex: '\.(?:php\d?|pht(?:ml)?|phar|inc|jspx?|jspf|jsw|jsv|asp|aspx|asa|asax|ascx|ashx|asmx|axd|cer|cgi|pl|py|pyc|rb|sh|bash|exe|dll|so|bat|cmd|com|ps1|psm1|vbs|vbe|wsf|hta|jar|war|ear|class|htaccess|htpasswd|config|shtml|shtm|stm|swf|lnk|scr|msi|reg)(?:\.|$|\s|;|:|%|\x00)'
+
+  - id: 125110
+    name: Upload - active content (HTML, SVG, XML, JavaScript)
+    category: FILE_UPLOAD
+    severity: WARNING
+    targets: [FILES]
+    transforms: [urlDecodeUni, unicodeNormalize, lowercase, trim]
+    regex: '\.(?:html?|xhtml|svgz?|xml|xsl|js|mjs)(?:\.|$)'
+
+  - id: 125120
+    name: Upload - control or shell characters in file name
+    category: FILE_UPLOAD
+    severity: WARNING
+    targets: [FILES]
+    regex: '[\x00-\x1f"<>|*?`$]'
+
+  - id: 125130
+    name: Upload - JSP or ASP web shell content
+    category: FILE_UPLOAD
+    severity: CRITICAL
+    targets: [FILES_CONTENT]
+    transforms: [removeNulls, lowercase]
+    regex: '(?:<%@\s*page\b|<%!?\s*(?:runtime|process|java\.)|<jsp:(?:scriptlet|expression|declaration)|<%\s*(?:eval|execute)\b|<script\s+runat\s*=\s*["'']?server)'

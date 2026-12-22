@@ -1,0 +1,16 @@
+# Shared test settings: no downloads, no Redis stream, no live config unless a test turns them on.
+waf:
+  reputation:
+    feeds: []
+    cache-dir: build/test-feeds
+  rate-limit:
+    rules: []
+  live-config:
+    enabled: false
+  events:
+    redis-stream:
+      enabled: false
+spring:
+  data:
+    redis:
+      database: 15
