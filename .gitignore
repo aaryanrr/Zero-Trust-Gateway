@@ -43,3 +43,4 @@ out/
 ### Frontend (phase 4) ###
 node_modules/
 data/
+dump.rdb

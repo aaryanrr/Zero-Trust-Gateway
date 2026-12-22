@@ -4,6 +4,11 @@
 spring:
   application:
     name: zero-trust-admin
+  jackson:
+    deserialization:
+      # The UI sends partial objects; missing numbers mean "not set", not an error.
+      fail-on-null-for-primitives: false
+      fail-on-unknown-properties: false
   r2dbc:
     url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:waf}
     username: ${POSTGRES_USER:waf}
@@ -25,6 +30,23 @@ server:
   address: ${ADMIN_ADDRESS:127.0.0.1}
   port: ${ADMIN_PORT:9091}
   forward-headers-strategy: none
+
+admin:
+  # Your nginx. Only these peers may set the client IP (used for audit and sign-in throttling).
+  trusted-proxies: ${ADMIN_TRUSTED_PROXIES:127.0.0.1,::1}
+  # base64 of 32 random bytes (openssl rand -base64 32). Encrypts TOTP secrets in the database.
+  # If unset, one is generated into secret-key-file on first start: back that file up.
+  secret-key: ${ADMIN_SECRET_KEY:}
+  secret-key-file: ${ADMIN_SECRET_KEY_FILE:./data/admin-secret.key}
+  # Session cookie only over HTTPS (browsers treat http://localhost as secure, so local use works).
+  cookie-secure: ${ADMIN_COOKIE_SECURE:true}
+  session-idle-timeout: 30m
+  session-max-age: 12h
+  # Password of the first 'admin' account. Random and printed to the log once if unset.
+  initial-admin-password: ${ADMIN_INITIAL_PASSWORD:}
+  # Extra Origins allowed to call the API (normally only the panel's own host).
+  allowed-origins: []
+  events-retention-days: ${ADMIN_EVENTS_RETENTION_DAYS:30}
 
 management:
   server:

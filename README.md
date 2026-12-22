@@ -234,6 +234,58 @@ account) or DB-IP Lite (no account, CC BY 4.0), and set `WAF_GEO_COUNTRY_DB` and
 time (no added latency) and requests go through (`rate-limit.fail-open: true`; set it to `false`
 to answer 503 instead). Payload inspection, lists, geo and feeds keep working.
 
+## Admin panel (control plane)
+
+The admin service (`admin`, port 9091 on `127.0.0.1`) stores configuration and events in
+PostgreSQL and pushes the live config to every gateway through Redis. Put your nginx in front of
+it to reach it from the internet (see `deploy/nginx` once Phase 6 lands).
+
+**First sign-in.** On first start, if there are no users, an `admin` account is created with
+`ADMIN_INITIAL_PASSWORD` (or a random password printed once in the log). At first sign-in you
+must enrol an authenticator app (TOTP) and choose a new password. Two-factor is mandatory for
+every account.
+
+**Roles.** `VIEWER` reads everything except users and the audit log. `OPERATOR` can also change
+the config, IP lists and bans. `ADMIN` can also manage users and read the audit log.
+
+**Security of the panel itself**
+- Passwords: Argon2id, at least 12 characters. 5 failures lock an account for 15 minutes; each
+  client IP gets at most 30 sign-in attempts per 15 minutes.
+- TOTP secrets are encrypted (AES-256-GCM) with `ADMIN_SECRET_KEY`. If unset, a key is
+  generated into `./data/admin-secret.key`: **back it up**, or everyone has to enrol again.
+  Each code works once.
+- Sessions live in Redis (cookie `__Host-waf_admin`: HttpOnly, Secure, SameSite=Strict), expire
+  after 30 minutes idle or 12 hours, and are revoked when a password, role or account changes.
+- Every write must come from the panel's own origin, be JSON and carry the `X-CSRF-Token` header.
+- Strict CSP and other security headers on every page; API responses are never cached.
+- Every change is recorded in the audit log with user, client IP and details.
+
+**Live config.** Every save creates a new numbered version (kept forever, with author and
+comment); you can roll back to any of them. Saving on top of an outdated version is refused, so
+two operators cannot overwrite each other. Gateways pick up a new version within a second (pub/sub)
+or 30 s at most (polling), and keep their last good config if Redis is unreachable.
+
+**Events.** Gateways write events to the Redis stream `waf:events`; the admin copies them into
+PostgreSQL (a consumer group, so nothing is lost across restarts) and keeps them
+`ADMIN_EVENTS_RETENTION_DAYS` days (30).
+
+### API
+
+All under `/api`, JSON. Writes need the CSRF token returned by sign-in.
+
+| Endpoint | Role | |
+|---|---|---|
+| `POST /auth/login`, `/auth/totp`, `GET+POST /auth/totp/setup`, `POST /auth/password`, `/auth/logout`, `GET /auth/me` | - | Sign-in flow |
+| `GET /config`, `/config/history`, `/config/versions/{v}` | VIEWER | Live config and its versions |
+| `PUT /config` `{config, baseVersion, comment}` | OPERATOR | Validate and publish |
+| `POST /config/rollback/{v}` | OPERATOR | Publish an old version again |
+| `POST/DELETE /ip-lists/{allow\|deny}` | OPERATOR | Quick IP list edits |
+| `GET/POST/DELETE /bans` | VIEWER / OPERATOR | Active bans |
+| `GET /events`, `/events/{id}`, `/stats?hours=`, `/stats/last-hour` | VIEWER | Event search and dashboard data |
+| `GET /rules`, `POST /rules/validate`, `POST /tester` | VIEWER | Rule catalogue, custom-rule check, request tester |
+| `GET /gateways` | VIEWER | Running gateways and the config version each applied |
+| `GET/POST/PUT/DELETE /users…`, `GET /audit` | ADMIN | Users and audit log |
+
 ## Testing
 
 ```bash
@@ -242,7 +294,8 @@ to answer 503 instead). Payload inspection, lists, geo and feeds keep working.
 
 Tests that need PostgreSQL or Redis use a local server if there is one (Redis on `localhost:6379`),
 otherwise Testcontainers, and skip automatically when neither is available. Redis tests use
-database 15 and clear it.
+database 15 (gateway) and 14 (admin) and clear them; admin tests use the PostgreSQL database
+`waf_test` and drop its contents.
 
 ## Roadmap
 
@@ -251,7 +304,7 @@ database 15 and clear it.
 | **0. Foundation** ✅ | Multi-module layout, test-app source, Docker Compose, config model, client-IP and request-id filter |
 | **1. Core WAF** ✅ | Normalization, rule engine with anomaly scoring, SQLi/XSS/traversal/RCE/SSRF/… rules, protocol and header checks, detect/block modes, events |
 | **2. Rate limiting and IP** ✅ | Redis rate limiter, IP lists, AbuseIPDB (free tier) and other feeds, automatic bans, geo/ASN blocking |
-| 3. Admin backend | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
+| **3. Admin backend** ✅ | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
 | 4. Admin UI | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
 | 5. Advanced | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |
 | 6. Hardening | Benchmarks (GoTestWAF, go-ftw), load tests, nginx config, deployment docs |
