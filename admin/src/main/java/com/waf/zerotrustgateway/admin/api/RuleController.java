@@ -11,7 +11,7 @@ import com.waf.zerotrustgateway.core.engine.ProtocolPolicy;
 import com.waf.zerotrustgateway.core.engine.ProtocolValidator;
 import com.waf.zerotrustgateway.core.engine.RuleEngine;
 import com.waf.zerotrustgateway.core.engine.RuleExclusion;
-import com.waf.zerotrustgateway.core.engine.RuleMatch;
+import com.waf.zerotrustgateway.core.event.SecurityEvent;
 import com.waf.zerotrustgateway.core.engine.WafInspector;
 import com.waf.zerotrustgateway.core.http.Header;
 import com.waf.zerotrustgateway.core.http.HttpRequestData;
@@ -61,7 +61,7 @@ public class RuleController {
             @Nullable String body, @Nullable Integer paranoiaLevel) {
     }
 
-    public record TestResult(boolean attack, int score, int threshold, List<RuleMatch> matches, long micros) {
+    public record TestResult(boolean attack, int score, int threshold, List<SecurityEvent.Match> matches, long micros) {
     }
 
     @GetMapping("/rules")
@@ -118,7 +118,8 @@ public class RuleController {
             long start = System.nanoTime();
             InspectionResult result = inspector.inspect(request, options);
             long micros = (System.nanoTime() - start) / 1000;
-            return new TestResult(result.isAttack(), result.anomalyScore(), result.threshold(), result.matches(), micros);
+            return new TestResult(result.isAttack(), result.anomalyScore(), result.threshold(),
+                    result.matches().stream().map(SecurityEvent.Match::of).toList(), micros);
         });
     }
 

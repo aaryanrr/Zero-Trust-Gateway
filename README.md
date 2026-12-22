@@ -269,6 +269,30 @@ or 30 s at most (polling), and keep their last good config if Redis is unreachab
 PostgreSQL (a consumer group, so nothing is lost across restarts) and keeps them
 `ADMIN_EVENTS_RETENTION_DAYS` days (30).
 
+### The panel
+
+A React + Vite single-page app in `admin-ui/`, packed into the admin jar by the Gradle build
+(needs Node.js 20+ and npm; `-PskipUi` builds without it). Pages:
+
+- **Dashboard**: events by action over time, last-hour activity, top IPs, rules, categories,
+  paths and countries (click to drill into events), protection and gateway status.
+- **Events**: search by IP, action, category, rule, path, request id and time; each event shows
+  which rules matched where. One click bans the IP, adds it to the deny list, or turns a false
+  positive into a rule exclusion.
+- **Policy**: mode, paranoia, threshold, body limit, rate limits, auto-ban, geo and ASN blocking,
+  reputation feeds, honeypots and browser challenge, response protection, per-route overrides,
+  exclusions and custom rules. Publishing creates a new version.
+- **Rules**: every rule with its pattern; switch rules off; validate custom rules.
+- **IP access & bans**: allow and deny lists (with expiry) and active bans.
+- **Request tester**: run any request through the live rules without touching the backend.
+- **Gateways**, **Config history** (diff and roll back), **Users**, **Audit log**, **Account**.
+
+Light and dark themes follow the system setting. To work on the UI with live reload:
+
+```bash
+cd admin-ui && npm install && npm run dev   # http://localhost:5173, API proxied to :9091
+```
+
 ### API
 
 All under `/api`, JSON. Writes need the CSRF token returned by sign-in.
@@ -305,7 +329,7 @@ database 15 (gateway) and 14 (admin) and clear them; admin tests use the Postgre
 | **1. Core WAF** ✅ | Normalization, rule engine with anomaly scoring, SQLi/XSS/traversal/RCE/SSRF/… rules, protocol and header checks, detect/block modes, events |
 | **2. Rate limiting and IP** ✅ | Redis rate limiter, IP lists, AbuseIPDB (free tier) and other feeds, automatic bans, geo/ASN blocking |
 | **3. Admin backend** ✅ | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
-| 4. Admin UI | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
+| **4. Admin UI** ✅ | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
 | 5. Advanced | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |
 | 6. Hardening | Benchmarks (GoTestWAF, go-ftw), load tests, nginx config, deployment docs |
 

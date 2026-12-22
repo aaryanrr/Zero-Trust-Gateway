@@ -26,3 +26,58 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers-postgresql'
     testImplementation 'org.testcontainers:testcontainers'
 }
+
+// ---------------------------------------------------------------------------
+// The React UI (../admin-ui) is built with npm and packed into the jar under /static.
+// Pass -PskipUi (or have no npm on PATH) to build without it: a placeholder page is served.
+// ---------------------------------------------------------------------------
+def uiDir = rootProject.file('admin-ui')
+def npmCommand = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+def npmAvailable = {
+    try {
+        def p = [npmCommand, '--version'].execute()
+        p.waitForOrKill(20_000)
+        return p.exitValue() == 0
+    } catch (Exception ignored) {
+        return false
+    }
+}
+def buildUi = !project.hasProperty('skipUi') && npmAvailable()
+
+def npmCi = tasks.register('npmCi', Exec) {
+    workingDir uiDir
+    commandLine npmCommand, 'ci', '--no-audit', '--no-fund'
+    inputs.file(new File(uiDir, 'package-lock.json'))
+    outputs.dir(new File(uiDir, 'node_modules'))
+}
+
+def uiBuild = tasks.register('uiBuild', Exec) {
+    dependsOn npmCi
+    workingDir uiDir
+    commandLine npmCommand, 'run', 'build'
+    inputs.dir(new File(uiDir, 'src'))
+    inputs.dir(new File(uiDir, 'public'))
+    inputs.files(new File(uiDir, 'index.html'), new File(uiDir, 'package.json'), new File(uiDir, 'vite.config.ts'),
+            new File(uiDir, 'tsconfig.json'))
+    outputs.dir(new File(uiDir, 'dist'))
+}
+
+def uiTest = tasks.register('uiTest', Exec) {
+    dependsOn npmCi
+    workingDir uiDir
+    commandLine npmCommand, 'test'
+}
+
+tasks.named('processResources') {
+    if (buildUi) {
+        dependsOn uiBuild
+        from(new File(uiDir, 'dist')) { into 'static' }
+    } else {
+        logger.lifecycle('admin: building without the UI (npm not found or -PskipUi); serving a placeholder page')
+        from('src/ui-placeholder') { into 'static' }
+    }
+}
+
+if (buildUi) {
+    tasks.named('check') { dependsOn uiTest }
+}

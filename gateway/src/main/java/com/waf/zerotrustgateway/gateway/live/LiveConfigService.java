@@ -120,6 +120,8 @@ public final class LiveConfigService implements AutoCloseable {
             appliedAt = Instant.now();
             lastError = null;
             log.info("Applied live config version {} (by {})", config.version(), config.updatedBy());
+            // Report at once, so the admin panel shows the new version without waiting for the next heartbeat.
+            heartbeat().onErrorResume(e -> Mono.empty()).subscribe();
         } catch (RuntimeException e) {
             appliedJson = json; // do not retry the same broken config every poll
             lastError = e.getMessage() == null ? e.toString() : e.getMessage();
