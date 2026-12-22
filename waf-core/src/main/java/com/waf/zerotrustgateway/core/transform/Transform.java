@@ -84,8 +84,16 @@ public enum Transform {
     /** Implementations kept out of the enum body for readability. */
     static final class Transforms {
 
+        private static final Pattern INVISIBLE = Pattern.compile("[\\u00AD\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\uFEFF]");
         private static final Pattern C_COMMENT = Pattern.compile("/\\*.*?(?:\\*/|$)", Pattern.DOTALL);
-        private static final Pattern HTML_COMMENT = Pattern.compile("<!--.*?(?:-->|$)", Pattern.DOTALL);
+        /** MySQL runs the text of "/*!" and "/*!50000" comments: keep it, drop only the markers. */
+        private static final Pattern MYSQL_EXECUTABLE_COMMENT = Pattern.compile("/\\*!\\d{0,6}(.*?)(?:\\*/|$)", Pattern.DOTALL);
+        /**
+         * Closed HTML comments only. "<!-->" and "<!--->" are complete (empty) comments in HTML.
+         * An unclosed "<!--" is left alone: removing everything after it would hide the payload
+         * that follows, and a later "-->" in the page can close it.
+         */
+        private static final Pattern HTML_COMMENT = Pattern.compile("<!--(?:-?>|.*?--!?>)", Pattern.DOTALL);
 
         private Transforms() {
         }
@@ -153,19 +161,28 @@ public enum Transform {
             // ASCII is already NFKC; checking first avoids the (slow) normalizer for most values.
             for (int i = 0; i < value.length(); i++) {
                 if (value.charAt(i) >= 0x80) {
-                    return Normalizer.normalize(value, Normalizer.Form.NFKC);
+                    // Invisible characters browsers and parsers skip (BOM, zero-width, soft hyphen,
+                    // bidi marks) would otherwise split keywords: "java\uFEFFscript:".
+                    return INVISIBLE.matcher(Normalizer.normalize(value, Normalizer.Form.NFKC)).replaceAll("");
                 }
             }
             return value;
         }
 
         static String replaceComments(String value) {
-            return value.contains("/*") ? C_COMMENT.matcher(value).replaceAll(" ") : value;
+            if (!value.contains("/*")) {
+                return value;
+            }
+            return C_COMMENT.matcher(executableComments(value)).replaceAll(" ");
         }
 
         static String removeComments(String value) {
-            String result = value.contains("/*") ? C_COMMENT.matcher(value).replaceAll("") : value;
+            String result = value.contains("/*") ? C_COMMENT.matcher(executableComments(value)).replaceAll("") : value;
             return result.contains("<!--") ? HTML_COMMENT.matcher(result).replaceAll("") : result;
+        }
+
+        private static String executableComments(String value) {
+            return value.contains("/*!") ? MYSQL_EXECUTABLE_COMMENT.matcher(value).replaceAll(" $1 ") : value;
         }
 
         static String normalizePath(String value) {

@@ -15,26 +15,74 @@ import java.util.Map;
  * Runs the YAML rules over a parsed request.
  *
  * <p>Each rule fires at most once per variable. Transformed values are cached per variable, so
- * rules sharing a transform chain decode each value only once.
+ * rules sharing a transform chain (or its first steps) decode each value only once.
+ *
+ * <p>Transform chains are numbered once, at construction, as nodes of a tree: node 0 is the raw
+ * value and each other node is its parent plus one transform. A rule then only needs its path of
+ * node ids, and the per-value cache is a plain array indexed by node: no hashing or list
+ * comparison per rule and value, which dominated inspection time before.
  */
 public final class RuleEngine {
 
     /** Budget multiplier per character, so long values are not unfairly cut short. */
     private static final int BUDGET_PER_CHAR = 64;
+    private static final int[] RAW = new int[0];
 
     private final RuleSet ruleSet;
-    /** Per rule: its transform chain plus a final lowercase, used for the prefilter. */
-    private final Map<Integer, List<Transform>> prefilterChains = new HashMap<>();
+    private final List<Rule> rules;
+    /** Per rule (same index as {@link #rules}): node path of its transform chain. */
+    private final int[][] paths;
+    /** Per rule: node path of its chain plus a final lowercase, or null without a prefilter. */
+    private final int[][] prefilterPaths;
+    /** Per node: the transform that produces it from its parent (null for node 0). */
+    private final Transform[] nodeTransforms;
+    /** Per node: its parent node. */
+    private final int[] nodeParents;
 
     public RuleEngine(RuleSet ruleSet) {
         this.ruleSet = ruleSet;
-        for (Rule rule : ruleSet.rules()) {
+        this.rules = List.copyOf(ruleSet.rules());
+        Map<List<Transform>, Integer> ids = new HashMap<>();
+        List<Transform> transforms = new ArrayList<>();
+        List<Integer> parents = new ArrayList<>();
+        ids.put(List.of(), 0);
+        transforms.add(null);
+        parents.add(-1);
+        paths = new int[rules.size()][];
+        prefilterPaths = new int[rules.size()][];
+        for (int r = 0; r < rules.size(); r++) {
+            Rule rule = rules.get(r);
+            paths[r] = path(rule.transforms(), ids, transforms, parents);
             if (!rule.prefilter().isEmpty()) {
                 List<Transform> chain = new ArrayList<>(rule.transforms());
                 chain.add(Transform.LOWERCASE);
-                prefilterChains.put(rule.id(), List.copyOf(chain));
+                prefilterPaths[r] = path(chain, ids, transforms, parents);
             }
         }
+        nodeTransforms = transforms.toArray(new Transform[0]);
+        nodeParents = parents.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static int[] path(List<Transform> chain, Map<List<Transform>, Integer> ids, List<Transform> transforms,
+            List<Integer> parents) {
+        if (chain.isEmpty()) {
+            return RAW;
+        }
+        int[] path = new int[chain.size()];
+        int parent = 0;
+        for (int k = 1; k <= chain.size(); k++) {
+            List<Transform> prefix = List.copyOf(chain.subList(0, k));
+            Integer id = ids.get(prefix);
+            if (id == null) {
+                id = transforms.size();
+                ids.put(prefix, id);
+                transforms.add(chain.get(k - 1));
+                parents.add(parent);
+            }
+            path[k - 1] = id;
+            parent = id;
+        }
+        return path;
     }
 
     public RuleSet ruleSet() {
@@ -46,27 +94,25 @@ public final class RuleEngine {
                 .filter(e -> e.coversPath(normalizedPath))
                 .toList();
         List<Variable> variables = parsed.variables();
-        List<Map<List<Transform>, String>> caches = new ArrayList<>(variables.size());
-        for (int i = 0; i < variables.size(); i++) {
-            caches.add(null);
-        }
+        String[][] caches = new String[variables.size()][];
 
         List<RuleMatch> matches = new ArrayList<>();
-        for (Rule rule : ruleSet.rules()) {
+        for (int r = 0; r < rules.size(); r++) {
+            Rule rule = rules.get(r);
             if (rule.paranoia() > options.paranoiaLevel()) {
                 continue;
             }
             for (int i = 0; i < variables.size(); i++) {
                 Variable variable = variables.get(i);
-                if (!rule.appliesTo(variable) || excluded(exclusions, rule.id(), variable)) {
+                if (!rule.appliesTo(variable) || (!exclusions.isEmpty() && excluded(exclusions, rule.id(), variable))) {
                     continue;
                 }
-                List<Transform> prefilterChain = prefilterChains.get(rule.id());
-                if (prefilterChain != null
-                        && !rule.passesPrefilter(transformed(caches, i, variable, prefilterChain))) {
+                int[] prefilterPath = prefilterPaths[r];
+                if (prefilterPath != null
+                        && !rule.passesPrefilter(transformed(caches, i, variable, prefilterPath))) {
                     continue;
                 }
-                String value = transformed(caches, i, variable, rule.transforms());
+                String value = transformed(caches, i, variable, paths[r]);
                 long budget = Math.max(options.regexBudgetPerValue(), (long) value.length() * BUDGET_PER_CHAR);
                 try {
                     String matched = rule.operator().match(value, budget);
@@ -94,29 +140,25 @@ public final class RuleEngine {
         return false;
     }
 
-    /**
-     * Applies a transform chain, reusing cached prefixes: rules that share a chain's first steps
-     * (most start with URL and entity decoding) compute those steps once per value.
-     */
-    private static String transformed(List<Map<List<Transform>, String>> caches, int index, Variable variable,
-            List<Transform> chain) {
-        if (chain.isEmpty()) {
+    /** Applies a transform chain given as a node path, reusing every step already computed for this value. */
+    private String transformed(String[][] caches, int index, Variable variable, int[] path) {
+        if (path.length == 0) {
             return variable.value();
         }
-        Map<List<Transform>, String> cache = caches.get(index);
+        String[] cache = caches[index];
         if (cache == null) {
-            cache = new HashMap<>();
-            caches.set(index, cache);
+            cache = new String[nodeTransforms.length];
+            caches[index] = cache;
         }
-        String value = variable.value();
-        for (int k = 1; k <= chain.size(); k++) {
-            List<Transform> prefix = chain.subList(0, k);
-            String cached = cache.get(prefix);
-            if (cached == null) {
-                cached = chain.get(k - 1).apply(value);
-                cache.put(List.copyOf(prefix), cached);
-            }
-            value = cached;
+        // Find the deepest step already computed, then compute the rest from there.
+        int k = path.length - 1;
+        while (k >= 0 && cache[path[k]] == null) {
+            k--;
+        }
+        String value = k < 0 ? variable.value() : cache[path[k]];
+        for (int j = k + 1; j < path.length; j++) {
+            value = nodeTransforms[path[j]].apply(value);
+            cache[path[j]] = value;
         }
         return value;
     }

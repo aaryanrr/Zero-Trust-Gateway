@@ -39,6 +39,9 @@ public final class RequestParser {
             String name = header.name().toLowerCase(Locale.ROOT);
             sink.add(VariableCollection.HEADER_NAMES, name, header.name());
             sink.add(VariableCollection.HEADERS, name, header.value());
+            if (!StandardHeaders.isStandard(name)) {
+                sink.add(VariableCollection.HEADERS_CUSTOM, name, header.value());
+            }
             if (name.equals("cookie")) {
                 CookieParser.parse(header.value(), sink);
             }
@@ -47,6 +50,7 @@ public final class RequestParser {
         if (request.body().length > 0) {
             parseBody(request, sink);
         }
+        Base64Values.addDecoded(request.rawPath(), sink);
         return new ParsedRequest(request, sink.variables(), sink.findings());
     }
 
@@ -60,6 +64,8 @@ public final class RequestParser {
         if (mediaType == null) {
             sink.addArg("body", text);
         } else if (mediaType.equals("application/x-www-form-urlencoded")) {
+            // The whole body too, like QUERY_STRING: a payload with a raw "&" is split across fields.
+            sink.add(VariableCollection.QUERY_STRING, "body", UrlDecoding.decode(text, true));
             FormParser.parse(text, sink);
         } else if (isJson(mediaType)) {
             JsonBodyParser.parse(body, limits.maxJsonDepth(), sink);

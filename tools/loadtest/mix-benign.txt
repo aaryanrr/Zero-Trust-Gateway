@@ -1,0 +1,6 @@
+# Typical traffic for the test app: searches, reviews and logins.
+GET http://127.0.0.1:9090/api/v1/supplements?name=zinc
+GET http://127.0.0.1:9090/api/v1/supplements?name=vitamin%20d3%201000%20IU
+POST http://127.0.0.1:9090/api/v1/supplements/reviews {"product":"Omega 3","rating":5,"comment":"Noticeably better sleep after two weeks. Capsules are small and easy to swallow."}
+GET http://127.0.0.1:9090/api/v1/supplements?name=magnesium%20glycinate
+POST http://127.0.0.1:9090/api/v1/auth/login {"username":"alice","password":"correct horse battery staple"}

@@ -227,3 +227,37 @@ json	Honestly the best -- or close to it -- I've tried.
 json	Mixed it with oat milk & honey; 10/10 would buy again
 json	"Smooth" and "creamy" are the words
 json	Read the label (it's on the back) and follow it
+
+# Batch 3: aimed at the base64, custom-header, form-body and new XSS/SQL rules (written before
+# running them).
+q64	{"page":2,"sort":"price","filters":["vegan","gluten-free"]}
+q64	Hello, world! How are you today?
+q64	https://shop.example.com/products?id=42&ref=newsletter
+q64	<b>Best seller</b> - 20% off
+q	c3VwZXJzZWNyZXR0b2tlbjEyMw
+q	dGhpcyBpcyBhIHRlc3Q=
+header:X-Api-Key	demo-client-0042-acme-mobile-app
+header:X-Client-Version	2.14.1 (build 8812; iOS 17.2)
+header:X-Request-Context	{"tenant":"acme","locale":"en-US","features":["beta"]}
+header:X-Forwarded-Client-Cert	Hash=1f2a;Subject="CN=client";URI=spiffe://cluster.local/ns/default/sa/app
+header:X-Search	select a size or colour
+header:X-Notes	Leave at the door; code is 4521#
+header:X-Signature	t=1735000000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+header:X-Return-To	/account/orders?page=2&sort=-date
+q	Price alert (weekly)
+q	Set an alert (daily) for refills
+q	Please confirm (yes/no)
+qraw	onboarding=document.pdf&online=true&onsale=1
+qraw	status=ongoing&confirm=yes
+formraw	name=Ann&comment=Love+it%21+5%2F5&rating=5
+formraw	q=fish+%26+chips&sort=asc
+form	Tom & Jerry's <3 favourite: vitamin C & zinc
+form	Hi team,\nData from last week is attached.\nThanks
+form	Order #4521; quit smoking pack, 2x
+q	Rock 'n' roll or if you prefer jazz
+q	12:30:00:= is not a time format
+json	Windows path C:\\Users\\Ann\\Documents\\receipt.pdf
+json	Server-side includes look like <!-- comment --> in HTML
+xml	<order xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://shop.example.com/order order.xsd"><item sku="A1" qty="2"/></order>
+q	100% natural, 0% sugar
+q	set /a is a batch command (documentation search)

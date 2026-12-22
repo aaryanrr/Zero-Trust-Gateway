@@ -19,7 +19,7 @@ public final class SpaFallbackFilter implements WebFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
         boolean page = HttpMethod.GET.equals(exchange.getRequest().getMethod())
-                && !path.startsWith("/api/") && !path.startsWith("/assets/") && !path.equals("/")
+                && !path.startsWith("/api/") && !path.startsWith("/assets/") && !path.startsWith("/actuator") && !path.equals("/")
                 && !path.substring(path.lastIndexOf('/') + 1).contains(".");
         if (page) {
             return chain.filter(exchange.mutate().request(exchange.getRequest().mutate().path("/index.html").build()).build());

@@ -1,26 +1,28 @@
-# Local infrastructure for Zero Trust Gateway.
+# Zero Trust Gateway: the full stack.
 #
-#   docker compose up -d                          # Redis + PostgreSQL
-#   ./gradlew :test-app:bootJar && \
-#   docker compose --profile backend up -d        # ...plus the vulnerable test backend
+#   cp .env.example .env            # then change every password in it
+#   docker compose up -d --build    # Redis, PostgreSQL, gateway, admin panel
+#   docker compose --profile backend up -d --build   # ...plus the vulnerable test backend
 #
-# Every port is published on 127.0.0.1 only. Never publish Redis or PostgreSQL on a public interface.
-# Passwords come from .env (copy .env.example). The defaults are for local development only.
+# Only infrastructure:   docker compose up -d redis postgres   (then run the apps with Gradle)
+#
+# Every port is published on 127.0.0.1 only: put nginx (deploy/nginx) in front for the internet.
+# Never publish Redis or PostgreSQL on a public interface.
 name: zero-trust-gateway
+
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-waf-dev-redis-password}
 
 services:
   redis:
     image: redis:7.4-alpine
     container_name: waf-redis
     restart: unless-stopped
-    command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --loglevel
-      - warning
-      - --requirepass
-      - ${REDIS_PASSWORD:-waf-dev-redis-password}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --loglevel warning --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-waf-dev-redis-password}
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
@@ -30,10 +32,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-waf-dev-redis-password}
-    networks:
-      - waf-network
+    networks: [waf-network]
 
   postgres:
     image: postgres:17-alpine
@@ -52,30 +51,93 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
-    networks:
-      - waf-network
+    networks: [waf-network]
 
-  # Deliberately vulnerable backend. Build the jar first: ./gradlew :test-app:bootJar
+  gateway:
+    build: {context: ., target: gateway}
+    image: zero-trust-gateway/gateway:latest
+    container_name: waf-gateway
+    restart: unless-stopped
+    depends_on:
+      redis: {condition: service_healthy}
+    environment:
+      <<: *redis-env
+      WAF_MODE: ${WAF_MODE:-DETECT}
+      WAF_UPSTREAM_URI: ${WAF_UPSTREAM_URI:-http://test-app:8080}
+      # nginx on the host reaches published ports from the bridge's gateway address (172.28.0.1).
+      WAF_TRUSTED_PROXIES: ${WAF_TRUSTED_PROXIES:-127.0.0.1,::1,172.28.0.1}
+      WAF_PARANOIA_LEVEL: ${WAF_PARANOIA_LEVEL:-1}
+      WAF_CHALLENGE_SECRET: ${WAF_CHALLENGE_SECRET:-}
+      WAF_DATA_LEAK_ACTION: ${WAF_DATA_LEAK_ACTION:-LOG}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      WAF_GEO_COUNTRY_DB: ${WAF_GEO_COUNTRY_DB:-}
+      WAF_GEO_ASN_DB: ${WAF_GEO_ASN_DB:-}
+      WAF_FEED_CACHE_DIR: /app/data/feeds
+    extra_hosts:
+      # Lets WAF_UPSTREAM_URI point at a backend running on the Docker host.
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${WAF_PORT:-9090}:9090"
+    volumes:
+      - gateway-data:/app/data
+      # GeoLite2 databases, if you have them: put them in ./geo and set WAF_GEO_*_DB=/app/geo/...
+      - ./geo:/app/geo:ro
+    networks: [waf-network]
+
+  admin:
+    build: {context: ., target: admin}
+    image: zero-trust-gateway/admin:latest
+    container_name: waf-admin
+    restart: unless-stopped
+    depends_on:
+      redis: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *redis-env
+      ADMIN_ADDRESS: 0.0.0.0           # inside the container; the published port stays loopback-only
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-waf}
+      POSTGRES_USER: ${POSTGRES_USER:-waf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-waf-dev-password}
+      ADMIN_TRUSTED_PROXIES: ${ADMIN_TRUSTED_PROXIES:-127.0.0.1,::1,172.28.0.1}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY:-}
+      ADMIN_SECRET_KEY_FILE: /app/data/admin-secret.key
+      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-true}
+      ADMIN_ALERT_WEBHOOK_URL: ${ADMIN_ALERT_WEBHOOK_URL:-}
+      ADMIN_ALERT_FORMAT: ${ADMIN_ALERT_FORMAT:-SLACK}
+      ADMIN_ALERT_INTERVAL: ${ADMIN_ALERT_INTERVAL:-5m}
+      ADMIN_PUBLIC_URL: ${ADMIN_PUBLIC_URL:-}
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-9091}:9091"
+    volumes:
+      - admin-data:/app/data
+    networks: [waf-network]
+
+  # Deliberately vulnerable backend, for trying the WAF out. Never expose it directly.
   test-app:
     profiles: ["backend"]
-    image: eclipse-temurin:21-jre-alpine
+    build: {context: ., target: test-app}
+    image: zero-trust-gateway/test-app:latest
     container_name: waf-test-app
     restart: unless-stopped
-    command: ["java", "-jar", "/app/test-app.jar"]
     environment:
-      # Listen on all interfaces inside the container; the host port below stays loopback-only.
       SERVER_ADDRESS: 0.0.0.0
     ports:
       - "127.0.0.1:8080:8080"
-    volumes:
-      - ./test-app/build/libs/test-app-0.1.0-SNAPSHOT.jar:/app/test-app.jar:ro
-    networks:
-      - waf-network
+    networks: [waf-network]
 
 networks:
   waf-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
 
 volumes:
   redis-data:
   postgres-data:
+  gateway-data:
+  admin-data:

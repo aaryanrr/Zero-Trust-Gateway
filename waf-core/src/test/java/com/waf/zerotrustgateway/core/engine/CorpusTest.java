@@ -77,6 +77,11 @@ class CorpusTest {
             builder = HttpRequestData.builder("GET", "/api/v1/files/receipts/" + payload);
         } else if (where.equals("q")) {
             builder = HttpRequestData.builder("GET", "/api/v1/supplements").query("search=" + encode(payload));
+        } else if (where.equals("q64")) {
+            builder = HttpRequestData.builder("GET", "/api/v1/supplements").query("data="
+                    + encode(java.util.Base64.getEncoder().encodeToString(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        } else if (where.equals("formraw")) {
+            builder = HttpRequestData.builder("POST", "/api/v1/supplements/reviews");
         } else if (where.equals("qraw")) {
             builder = HttpRequestData.builder("GET", "/api/v1/supplements").query(payload);
         } else if (where.equals("qname")) {
@@ -86,7 +91,8 @@ class CorpusTest {
         }
 
         switch (where) {
-            case "path", "q", "qraw", "qname" -> { }
+            case "path", "q", "q64", "qraw", "qname" -> { }
+            case "formraw" -> builder.body("application/x-www-form-urlencoded", payload);
             case "json" -> builder.body("application/json", "{\"review\":\"" + jsonEscape(payload) + "\"}");
             case "jsonraw" -> builder.body("application/json", payload);
             case "form" -> builder.body("application/x-www-form-urlencoded", "comment=" + encode(payload));

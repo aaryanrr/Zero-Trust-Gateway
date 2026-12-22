@@ -9,7 +9,7 @@ rules:
                feroxbuster, dirsearch, "fuzz faster u fool", ffuf, wfuzz, zgrab, havij, w3af, openvas, nessus,
                appscan, webinspect, arachni, skipfish, jaeles, hydra, commix, xsstrike, dalfox, whatweb, zmeu,
                morfeus, jorgee, fimap, paros, bsqlbf, mysqloit, pangolin, sqlninja, webshag, wapiti,
-               burpcollaborator, interactsh, "owasp zap", "zaproxy", "nessus", "qualys", "netlab360",
+               burpcollaborator, ".nasl", interactsh, "owasp zap", "zaproxy", "nessus", "qualys", "netlab360",
                "masscan-ng", "censysinspect", "xfa1"]
 
   - id: 110110

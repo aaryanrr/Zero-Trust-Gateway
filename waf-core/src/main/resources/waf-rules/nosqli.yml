@@ -12,7 +12,15 @@ rules:
     name: NoSQL injection - JavaScript in a query value
     category: NOSQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
     regex: '(?:\$where\s*["'']?\s*:|\bthis\s*\.\s*\w+\s*(?:==|!=|\.match\s*\()|;\s*return\s+(?:true|1)\b|\bdb\s*\.\s*(?:getcollection\s*\(|\w+\s*\.\s*(?:find|drop|insert|remove|update(?:one|many)?)\s*\()|[''"]\s*(?:\|\||&&)\s*[''"]?\s*\d*\s*[''"]?\s*(?:==|!=)|\bsleep\s*\(\s*\d+\s*\)\s*(?:;|\|\|))'
     prefilter: ["$where", "this", "return", "db", "sleep", "||", "&&"]
+
+  - id: 141120
+    name: NoSQL injection - operator or time delay injected into a value
+    category: NOSQLI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeUni, unicodeNormalize, removeNulls, compressWhitespace, lowercase]
+    regex: '(?:[''"]\s*,\s*\$(?:or|and|nor|where|ne|gt|gte|lt|lte|regex|in|nin|exists|expr)\s*["'']?\s*:|\bnew\s+date\s*\(\s*\)\s*;?\s*do\s*\{|do\s*\{[^}]{0,80}new\s+date\s*\(\s*\)[^}]{0,40}\}\s*while\s*\()'

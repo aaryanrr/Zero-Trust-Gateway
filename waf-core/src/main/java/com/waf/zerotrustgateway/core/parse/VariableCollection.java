@@ -16,6 +16,12 @@ public enum VariableCollection {
     HEADERS,
     /** Header names. */
     HEADER_NAMES,
+    /**
+     * Values of headers that are not standard HTTP headers ({@code X-Custom-Thing} and the like).
+     * Applications put their own data there, so the injection rules inspect them like arguments;
+     * standard headers have known formats and get their own, narrower rules.
+     */
+    HEADERS_CUSTOM,
     /** Cookie values, percent-decoded once. */
     COOKIES,
     /** Cookie names. */

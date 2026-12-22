@@ -5,7 +5,7 @@ rules:
     name: SQL injection - tautology after a quote or parenthesis
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)[''"`)]\s*(?:or|and|xor|\|\||&&)\s*(?:not\s+)?[(''"`]*\s*[\w$.@]*\s*[''"`]?\s*(?:=|<=>|<>|!=|>=?|<=?|\blike\b|\brlike\b|\bregexp\b|\bis\s+(?:not\s+)?null\b|\bin\s*\(|\bbetween\b)'
     tags: [owasp-a03]
@@ -14,7 +14,7 @@ rules:
     name: SQL injection - numeric tautology (1 or 1=1)
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)\b(?:or|and|xor|having)\s+(\d+)\s*(?:=|<=>|\blike\b)\s*\1\b'
 
@@ -22,7 +22,7 @@ rules:
     name: SQL injection - "or true" terminated by a comment
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace]
     regex: '(?i)[''"`)\d]\s*(?:or|\|\|)\s+(?:true|1)\s*(?:--|#|/\*|;|$)'
 
@@ -30,7 +30,7 @@ rules:
     name: SQL injection - string concatenation after a closed quote
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '[''"]\s*(?:\|\||\+)\s*(?:[''"]|\(\s*select\b)'
 
@@ -38,7 +38,7 @@ rules:
     name: SQL injection - UNION SELECT
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)\bunion(?:\s|\(|#\S*\s|--\S*\s)+(?:(?:all|distinct|distinctrow)(?:\s|\()+)?select\b'
 
@@ -46,7 +46,7 @@ rules:
     name: SQL injection - stacked query or DDL/DML statement
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)[;''"`)]\s*(?:drop\s+(?:table|database|schema|view|user|index|procedure|function)\b|alter\s+(?:table|user|database)\b|truncate\s+table\b|create\s+(?:table|database|user|function|procedure|trigger|view)\b|insert\s+into\b.{0,100}?\bvalues\b|update\s+[\w.`"\[\]]+\s+set\b|delete\s+from\b|exec(?:ute)?\s+(?:xp_|sp_|master\.)|declare\s+@|grant\s+all\b|shutdown\s*(?:with\s+nowait|--|;|$))'
 
@@ -54,7 +54,7 @@ rules:
     name: SQL injection - quote closed and rest commented out (admin'--)
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, compressWhitespace]
     regex: '[''"`]\s*(?:\)\s*)*(?:--[\s-]*|#|/\*)\s*$'
 
@@ -62,7 +62,7 @@ rules:
     name: SQL injection - database function or system table
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)(?:\bsleep\s*\(\s*\d+(?:\.\d+)?\s*\)|\bbenchmark\s*\(\s*\d+\s*,|\bpg_sleep\s*\(|\bwaitfor\s+(?:delay|time)\s+[''"\d]|\bdbms_pipe\s*\.\s*receive_message|\bdbms_lock\s*\.\s*sleep|\brandomblob\s*\(\s*\d|\bload_file\s*\(|\binto\s+(?:out|dump)file\b|\bextractvalue\s*\(|\bupdatexml\s*\(|\bxp_cmdshell\b|\bsp_executesql\b|\butl_(?:http|inaddr)\s*\.|\binformation_schema\b|\bpg_catalog\b|\bpg_shadow\b|\bsqlite_master\b|\bmysql\.user\b|\bsys\.(?:sysobjects|objects|tables|columns|databases)\b|\bsys(?:objects|columns)\b|@@(?:version|datadir|hostname|basedir)\b|\b(?:group_)?concat(?:_ws)?\s*\(\s*(?:0x|char\s*\(|@@|database\s*\(|user\s*\(|version\s*\()|\bchar\s*\(\s*\d+\s*(?:,\s*\d+\s*){2,}\)|\b(?:current_user|session_user|database|version)\s*\(\s*\))'
     prefilter: ["sleep", "benchmark", "pg_", "waitfor", "dbms_", "randomblob", "load_file", "into", "extractvalue", "updatexml", "xp_cmdshell", "sp_executesql", "utl_", "information_schema", "sqlite_master", "mysql.user", "sys", "@@", "concat", "char", "current_user", "session_user", "database", "version"]
@@ -71,7 +71,7 @@ rules:
     name: SQL injection - SELECT statement
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)\bselect\s+(?:\*\s*from\b|(?:all|distinct|top\s+\d+)\s+[\w*@]|@@\w|null\s*,|\d+\s*,\s*\d+|count\s*\(\s*\*|(?:user|database|version|schema|current_user)\s*\(|[\w.`"\[\]]+(?:\s*,\s*[\w.`"\[\]]+)*\s+from\s+[\w.`"\[\]]+\s*(?:\bwhere\b|\blimit\b|\border\s+by\b|\bgroup\s+by\b|\bunion\b|--|#|;))'
 
@@ -79,7 +79,7 @@ rules:
     name: SQL injection - MySQL executable comment
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeUni, removeNulls]
     regex: '/\*!\d*'
 
@@ -87,7 +87,7 @@ rules:
     name: SQL injection - ORDER BY / GROUP BY column probing
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)(?:[''"`)]\s*(?:order|group)\s+by\s+\d+|^\s*\d+\s+(?:order|group)\s+by\s+\d+\s*(?:--|#|$))'
 
@@ -95,7 +95,7 @@ rules:
     name: SQL injection - boolean blind (and substring(...))
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)[''"`)\d]\s*(?:and|or|&&|\|\|)\s+(?:not\s+)?\(*\s*(?:case\s+when\b|(?:substring|substr|mid|ascii|ord|char_length|length|if|ifnull|exists|elt|bin|hex|unhex|lpad|rpad)\s*\()'
 
@@ -103,7 +103,7 @@ rules:
     name: SQL injection - numeric parameter followed by SQL logic
     category: SQLI
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)^\s*-?\d+\s*[''"]?\s*\)?\s*(?:and|or|xor|\|\||&&)\s+\(*\s*(?:\d+\s*(?:=|<>|!=|<|>)|sleep\b|benchmark\b|exists\b|select\b|substr|ascii\b|true\b|false\b)'
 
@@ -112,7 +112,7 @@ rules:
     category: SQLI
     severity: WARNING
     paranoia: 2
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
     regex: '(?i)\bselect\b.{1,80}?\bfrom\b'
 
@@ -121,7 +121,7 @@ rules:
     category: SQLI
     severity: NOTICE
     paranoia: 2
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
     transforms: [urlDecodeUni, removeNulls]
     regex: '(?i)\b0x[0-9a-f]{8,}\b'
 
@@ -130,6 +130,15 @@ rules:
     category: SQLI
     severity: WARNING
     paranoia: 2
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
     transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls]
     regex: '[''"`]\s*(?:--\s|#|/\*)'
+
+  - id: 140210
+    name: SQL injection - boolean condition built on a SQL function after a quote
+    category: SQLI
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls, replaceComments, compressWhitespace]
+    regex: '(?i)[''"`)]\s*(?:or|and|xor|\|\||&&)\s+(?:not\s+)?(?:json_(?:extract|depth|keys|length|contains|valid|type)|sleep|pg_sleep|benchmark|if|ifnull|nullif|coalesce|ascii|ord|hex|unhex|char|chr|concat(?:_ws)?|substr(?:ing)?|mid|left|right|length|len|instr|locate|position|extractvalue|updatexml|elt|make_set|exp|floor|rand|database|schema|version|user|current_user|system_user|load_file|regexp_like|regexp_substr|xmltype|utl_inaddr\.\w+|dbms_\w+\.\w+|waitfor)\s*\('
+    tags: [owasp-a03]

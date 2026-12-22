@@ -31,3 +31,19 @@ rules:
     targets: [HEADER_NAMES]
     transforms: [lowercase]
     regex: '^(?:x-http-method-override|x-http-method|x-method-override)$'
+
+  - id: 180130
+    name: Mail command injection (SMTP/IMAP after a line break)
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
+    transforms: [urlDecodeRepeated, removeNulls]
+    regex: '(?i)[\r\n]\s*(?:(?:rcpt\s+to|mail\s+from)\s*:|(?:helo|ehlo)\s+[\w.-]+\s*(?:[\r\n]|$)|(?:data|quit|rset|starttls)\s*(?:[\r\n]|$)|[a-z]?\d{1,4}\s+(?:capability|fetch|login|select|examine|logout|starttls|append|store|uid|copy|list|lsub|status)\b)'
+
+  - id: 180131
+    name: CRLF injection with Unicode characters whose low byte is CR or LF
+    category: HEADER_INJECTION
+    severity: CRITICAL
+    targets: [REQUEST_URI_RAW, BODY_RAW]
+    # %E5%98%8A / %E5%98%8D: some servers keep only the low byte and emit a raw line break
+    regex: '(?i)%e5%98%8[ad](?:%e5%98%8[ad])?[\w-]+(?:%3a|:)'

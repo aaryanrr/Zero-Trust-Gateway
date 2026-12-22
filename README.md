@@ -3,81 +3,37 @@
 A Web Application Firewall (WAF) and API gateway built on Spring Cloud Gateway (WebFlux).
 It sits in front of your backend, checks every request, and forwards only the ones that pass.
 
-> **Status:** Phase 0 (foundation) is done: module layout, trusted client-IP resolution,
-> request ids and local infrastructure. Attack detection starts in Phase 1. See the [roadmap](#roadmap).
+**What it does:** request and header inspection with anomaly scoring (SQL injection, XSS, path
+traversal, command injection, SSRF, SSTI, XXE, Log4Shell and more, through URL/HTML/JS/base64
+decoding), rate limiting and automatic bans in Redis, IP allow and deny lists, AbuseIPDB and
+other blocklists, country and ASN blocking, bot defences (honeypots, a proof-of-work browser
+challenge), JWT and OpenAPI validation per route, upload checks, response hardening and
+data-leak detection, and an admin panel with mandatory two-factor login, live configuration,
+an event dashboard and webhook alerts.
 
-## Architecture
-
-```
-Internet ──► nginx ──► Gateway :9090 (data plane) ──► Backend :8080
-                │           │  ▲
-                │           ▼  │ config push (Redis pub/sub, Phase 3)
-                │         Redis ◄────────┐
-                │                        │
-                └─(admin)─► Admin :9091 (control plane, 127.0.0.1 only)
-                                         │
-                                    PostgreSQL
-```
-
-| Module     | Purpose                                                                          |
-|------------|----------------------------------------------------------------------------------|
-| `waf-core` | Plain Java library: IP and CIDR parsing, client-IP resolution, request ids, pipeline stage order. Later the rule engine. |
-| `gateway`  | Data plane. The WAF pipeline as ordered Spring Cloud Gateway filters.            |
-| `admin`    | Control plane. Admin API and (Phase 4) React UI. Owns PostgreSQL.                |
-| `test-app` | **Deliberately vulnerable** backend used to exercise the WAF. Never expose it.   |
-
-### Ports
-
-| Port   | Bound to    | What                                         |
-|--------|-------------|----------------------------------------------|
-| `9090` | all         | Gateway: the only port that faces clients    |
-| `9190` | 127.0.0.1   | Gateway actuator (health, metrics, Prometheus) |
-| `9091` | 127.0.0.1   | Admin API + UI (publish it through nginx)    |
-| `9191` | 127.0.0.1   | Admin actuator                               |
-| `8080` | 127.0.0.1   | Test backend                                 |
-
-### Request pipeline
-
-Each stage is a `GlobalFilter` whose order comes from `WafStage` in `waf-core`:
-
-1. **Client identity**: request id and real client IP
-2. **Access lists**: allowlist and blocklist
-3. **IP reputation**: AbuseIPDB and other feeds, bans, geo/ASN
-4. **Rate limiting**
-5. **Bots**: honeypots, empty User-Agent, proof-of-work challenge
-6. **Protocol enforcement**
-7. **Header inspection**
-8. **Authentication**: JWT per route
-9. **Normalization**
-10. **Payload inspection**: anomaly scoring, upload content checks
-11. **Positive security**: OpenAPI per route
-12. **Decision** and event logging
-13. **Response protection**: security headers, header removal, data-leak checks
-
-### Client IP and forwarding headers
-
-Anyone can send `X-Forwarded-For`, so the gateway believes it only when the TCP peer is listed in
-`waf.trusted-proxies` (your nginx). It then walks the header from the right and takes the first
-hop that is not a trusted proxy. Before forwarding, it strips every client-supplied forwarding
-header (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, …) and
-writes its own `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Proto`, `X-Forwarded-Host` and
-`X-Request-Id`.
+- **Deploying it:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (Docker or systemd, nginx, first login)
+- **How well it works:** [docs/BENCHMARKS.md](docs/BENCHMARKS.md) (GoTestWAF: 97% of attacks blocked,
+  no false positives on its benign set, after tuning; about 1.3 ms added per request)
 
 ## Running locally
 
 Requirements: JDK 21 and Docker.
 
+For the whole stack in containers, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). For development:
+
 ```bash
 cp .env.example .env                 # then change the passwords
-docker compose up -d                 # Redis + PostgreSQL (loopback only)
+docker compose up -d redis postgres  # only the infrastructure (loopback only)
 
 ./gradlew :test-app:bootRun          # vulnerable backend on 127.0.0.1:8080
 ./gradlew :gateway:bootRun           # WAF on :9090
 ./gradlew :admin:bootRun             # admin on 127.0.0.1:9091
 ```
 
-The apps read the same variables as `.env` from the environment. If you changed any defaults,
-export them before `bootRun`, for example `set -a; source .env; set +a`.
+The apps read the same variables as `.env` from the environment, with defaults that match a
+local setup. If you changed the passwords, export them before `bootRun`, for example
+`set -a; source .env; set +a; export WAF_UPSTREAM_URI=http://localhost:8080` (the `.env` value
+is the Docker service name).
 
 Try it:
 
@@ -118,10 +74,14 @@ Every request through the gateway goes through these checks:
 2. **Parsing.** The query string, form, JSON (with nested names such as `items[0].name`) and
    multipart bodies, cookies and headers become named variables (`ARGS:search`,
    `HEADERS:user-agent`, `FILES`, …). A malformed JSON or multipart body is itself flagged, so
-   the backend cannot parse something the WAF could not.
-3. **Rules.** 80 rules in `waf-core/src/main/resources/waf-rules/*.yml`. Each rule decodes the
-   value first (URL, double URL, HTML entities, JavaScript escapes, Unicode, SQL comments,
-   shell quoting, path segments) so encoded payloads cannot slip past.
+   the backend cannot parse something the WAF could not. Non-standard headers (`X-Anything`)
+   are also `HEADERS_CUSTOM` and get the same rules as arguments. Values that are base64 of
+   readable text (arguments, cookies, custom headers, path segments) get a decoded copy,
+   `ARGS:<name>#base64`, which is inspected too.
+3. **Rules.** 96 rules in `waf-core/src/main/resources/waf-rules/*.yml`. Each rule decodes the
+   value first (URL, double URL, HTML entities, JavaScript escapes, Unicode and invisible
+   characters, SQL and MySQL executable comments, shell quoting, path segments) so encoded
+   payloads cannot slip past.
 
 | IDs | Category |
 |-----|----------|
@@ -377,6 +337,14 @@ All under `/api`, JSON. Writes need the CSRF token returned by sign-in.
 ./gradlew build
 ```
 
+Beyond the unit and integration tests:
+
+- `waf-core/src/test/resources/corpus`: attack and benign requests every rule change is checked
+  against (see its README for how they were written).
+- `tools/loadtest`: a small Go load generator; `docs/BENCHMARKS.md` has the method and results.
+- [GoTestWAF](https://github.com/wallarm/gotestwaf) for independent detection numbers, command
+  in `docs/BENCHMARKS.md`.
+
 Tests that need PostgreSQL or Redis use a local server if there is one (Redis on `localhost:6379`),
 otherwise Testcontainers, and skip automatically when neither is available. Redis tests use
 database 15 (gateway) and 14 (admin) and clear them; admin tests use the PostgreSQL database
@@ -392,7 +360,7 @@ database 15 (gateway) and 14 (admin) and clear them; admin tests use the Postgre
 | **3. Admin backend** ✅ | Login with mandatory TOTP, RBAC, REST API, audit log, hot-reload config push |
 | **4. Admin UI** ✅ | React + Vite: dashboard, events, rules, IP lists, policies, routes, request tester |
 | **5. Advanced** ✅ | Bot challenges and honeypots, JWT/OpenAPI validation, response protection, alerting |
-| 6. Hardening | Benchmarks (GoTestWAF, go-ftw), load tests, nginx config, deployment docs |
+| **6. Hardening** ✅ | GoTestWAF benchmark and the rule fixes it led to, load tests and an engine speed-up, Docker images, nginx and systemd configs, deployment docs |
 
 ## License
 

@@ -42,7 +42,9 @@ def npmAvailable = {
         return false
     }
 }
-def buildUi = !project.hasProperty('skipUi') && npmAvailable()
+// -PuiPrebuilt: admin-ui/dist was built elsewhere (the Docker image builds it in a Node stage).
+def uiPrebuilt = project.hasProperty('uiPrebuilt')
+def buildUi = !uiPrebuilt && !project.hasProperty('skipUi') && npmAvailable()
 
 def npmCi = tasks.register('npmCi', Exec) {
     workingDir uiDir
@@ -69,7 +71,12 @@ def uiTest = tasks.register('uiTest', Exec) {
 }
 
 tasks.named('processResources') {
-    if (buildUi) {
+    if (uiPrebuilt) {
+        if (!new File(uiDir, 'dist/index.html').exists()) {
+            throw new GradleException('-PuiPrebuilt given but admin-ui/dist/index.html does not exist')
+        }
+        from(new File(uiDir, 'dist')) { into 'static' }
+    } else if (buildUi) {
         dependsOn uiBuild
         from(new File(uiDir, 'dist')) { into 'static' }
     } else {

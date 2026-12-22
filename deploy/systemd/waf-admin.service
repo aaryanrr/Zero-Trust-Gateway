@@ -1,0 +1,28 @@
+# Zero Trust Gateway admin panel (control plane) without Docker. Same steps as waf-gateway.service,
+# with admin.jar and /etc/waf/admin.env (POSTGRES_*, REDIS_PASSWORD, ADMIN_INITIAL_PASSWORD, ...).
+[Unit]
+Description=Zero Trust Gateway admin panel
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+User=waf
+Group=waf
+WorkingDirectory=/opt/waf
+EnvironmentFile=/etc/waf/admin.env
+Environment=ADMIN_SECRET_KEY_FILE=/opt/waf/data/admin-secret.key
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=30 -XX:+ExitOnOutOfMemoryError -jar /opt/waf/admin.jar
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/waf/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -5,7 +5,7 @@ rules:
     name: XSS - script tag
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)<\s*/?\s*script\b'
 
@@ -13,7 +13,7 @@ rules:
     name: XSS - event handler inside a tag
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)<[a-z!][^>]*?[\s"''`/;]on[a-z]{3,40}\s*='
 
@@ -21,7 +21,7 @@ rules:
     name: XSS - attribute breakout into an event handler
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)["''`]\s*/?\s*on[a-z]{3,40}\s*='
 
@@ -29,7 +29,7 @@ rules:
     name: XSS - javascript or vbscript URI
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH, "HEADERS:referer"]
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, COOKIES, PATH, "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)(?:^|[\s"''`=(<,;:])(?:j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t|livescript)\s*:\s*(?:[\w$.\[\]]+\s*[(=`]|//|/\*|\(|`|\[|\{|''|"|%|&#|\\x|\\u)'
 
@@ -37,7 +37,7 @@ rules:
     name: XSS - executable data URI
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeWhitespace]
     regex: '(?i)\bdata:(?:text/html|text/xml|image/svg\+xml|application/(?:x-)?(?:javascript|ecmascript|xhtml\+xml))'
 
@@ -45,7 +45,7 @@ rules:
     name: XSS - dangerous HTML element
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, ARGS_NAMES, COOKIES, PATH, "HEADERS:user-agent", "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)<\s*(?:iframe|frame|frameset|object|embed|applet|svg|math|base|meta|link|isindex|xml|xss|template|style|form|marquee|bgsound|layer|ilayer|import|portal)\b'
 
@@ -53,7 +53,7 @@ rules:
     name: XSS - JavaScript sink or DOM access
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH, "HEADERS:referer"]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH, "HEADERS:referer"]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)(?:\bdocument\s*\.\s*(?:cookie|domain|write(?:ln)?)\b|\bwindow\s*\.\s*(?:location|open|name)\b|\.\s*(?:inner|outer)html\s*=|\beval\s*\(\s*(?:atob|unescape|decodeuri(?:component)?|string\s*\.\s*fromcharcode|[''"`]|location|name|document|window|this)|\bset(?:timeout|interval)\s*\(\s*[''"`]|\bnew\s+function\s*\(|\bstring\s*\.\s*fromcharcode\s*\(|\bimport\s*\(\s*[''"`](?:https?:)?//|\b(?:top|self|parent|frames|globalthis|window|document)\s*\[\s*[''"`])'
     prefilter: ["document", "window", "html", "eval", "set", "function", "fromcharcode", "import", "top", "self", "parent", "frames", "globalthis"]
@@ -62,7 +62,7 @@ rules:
     name: XSS - alert/prompt/confirm call
     category: XSS
     severity: CRITICAL
-    targets: [ARGS, COOKIES, PATH]
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, COOKIES, PATH]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)(?:^|[^\w.$])(?:alert|prompt|confirm)(?:\(\s*(?:\d|[''"`/]|document\b|window\b|this\b|location\b|top\b)|`)'
 
@@ -71,7 +71,7 @@ rules:
     category: XSS
     severity: WARNING
     paranoia: 2
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)(?:\bexpression\s*\(|-moz-binding\s*:|\bbehavior\s*:\s*url|@import\b)'
 
@@ -80,6 +80,35 @@ rules:
     category: XSS
     severity: WARNING
     paranoia: 2
-    targets: [ARGS, COOKIES]
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES]
     transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
     regex: '(?i)<\s*[a-z][a-z0-9]*\b[^<>]*\b(?:src|href|action|formaction|xlink:href|style|srcdoc)\s*='
+
+  - id: 150142
+    name: XSS - indirect or obfuscated alert/prompt/confirm call
+    category: XSS
+    severity: CRITICAL
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    # (alert)(1), alert.call(null,1), alert.apply(...), alert?.(x), and alert(identifier) ending the value
+    regex: '(?i)(?:\(\s*(?:alert|prompt|confirm|eval)\s*\)\s*\(|(?:^|[^\w.$])(?:alert|prompt|confirm|eval)\s*(?:\?\.\s*)?\.\s*(?:call|apply|bind)\s*\(|(?:^|[^\w.$])(?:alert|prompt|confirm|eval)\s*\?\.\s*\(|(?:^|[^\w.$])(?:alert|prompt|confirm)\(\s*[a-z_$][\w$.?]*\s*\)\s*(?:;|//|<|>|$))'
+    tags: [owasp-a03]
+
+  - id: 150143
+    name: XSS - event handler split by junk tags
+    category: XSS
+    severity: CRITICAL
+    targets: [ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, unicodeNormalize, removeNulls]
+    # "o<x>nfocus=alert<x>(1)": a filter that strips tags would rebuild the handler
+    regex: '(?i)\bo(?:<[a-z]{1,8}>)?n(?:<[a-z]{1,8}>)?[a-z]{0,20}<[a-z]{1,8}>[a-z]{0,20}\s*=|\b(?:alert|prompt|confirm)<[a-z]{1,8}>\s*\('
+
+  - id: 150144
+    name: XSS - event handler that calls a dangerous function
+    category: XSS
+    severity: CRITICAL
+    targets: [QUERY_STRING, ARGS, HEADERS_CUSTOM, COOKIES, PATH]
+    transforms: [urlDecodeRepeated, htmlEntityDecode, htmlEntityDecode, jsDecode, unicodeNormalize, removeNulls, removeComments]
+    # Catches handlers injected without a tag or quote before them, e.g. "> src onerror=confirm(1)"
+    regex: '(?i)(?:^|[\s/"''`;>])on(?:error|load|unload|beforeunload|abort|click|dblclick|auxclick|contextmenu|mouse[a-z]{2,10}|pointer[a-z]{2,10}|touch[a-z]{3,8}|key(?:down|up|press)|focus(?:in|out)?|blur|change|input|invalid|submit|reset|select|search|toggle|show|scroll|wheel|resize|drag[a-z]{0,6}|drop|copy|cut|paste|animation[a-z]{3,10}|transition[a-z]{3,10}|play(?:ing)?|pause|ended|canplay(?:through)?|loadstart|loadeddata|progress|seek(?:ed|ing)|volumechange|message|hashchange|popstate|pageshow|pagehide|readystatechange|begin|end|repeat|start|finish|bounce|afterprint|beforeprint|securitypolicyviolation)\s*=\s*["''`]?\s*(?:javascript\s*:\s*)?(?:alert|prompt|confirm|eval|fetch|import|settimeout|setinterval|location\s*=|document\s*\.|window\s*\[|top\s*\[|self\s*\[)'
+    tags: [owasp-a03]
