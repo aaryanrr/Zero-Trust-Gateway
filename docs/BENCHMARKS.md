@@ -17,7 +17,7 @@ and automatic bans off (otherwise the tool's single IP gets banned and everythin
 blocked), pointed at the catch-all route so every request is inspected and then answered 404.
 
 ```bash
-gotestwaf --url http://127.0.0.1:9090/ --skipWAFIdentification --skipWAFBlockCheck \
+gotestwaf --url http://127.0.0.1:28490/ --skipWAFIdentification --skipWAFBlockCheck \
   --blockStatusCodes 403,400 --passStatusCodes 200,404 --noEmailReport --reportFormat html
 ```
 
@@ -64,7 +64,7 @@ A small Go load generator (`go run ./tools/loadtest -h`). It sends a different
 `Host` header (`-host`) as nginx would.
 
 ```bash
-go run ./tools/loadtest -url 'http://127.0.0.1:9090/api/v1/supplements?name=zinc' \
+go run ./tools/loadtest -url 'http://127.0.0.1:28490/api/v1/supplements?name=zinc' \
   -host api.example.com -spread -c 1 -d 10s
 go run ./tools/loadtest -mix tools/loadtest/mix-benign.txt -host api.example.com -spread -c 32 -d 20s
 ```

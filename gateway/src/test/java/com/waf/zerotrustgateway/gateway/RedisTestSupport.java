@@ -7,7 +7,7 @@ import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 
 /**
- * Finds a Redis for integration tests: a local one on 6379 (password from REDIS_PASSWORD or the
+ * Finds a Redis for integration tests: a local one (the compose port 28479, or 6379) (password from REDIS_PASSWORD or the
  * dev default), else a Testcontainers one if Docker is available, else the test is skipped.
  */
 final class RedisTestSupport {
@@ -23,9 +23,16 @@ final class RedisTestSupport {
     static synchronized boolean available() {
         if (host == null) {
             String envHost = System.getenv().getOrDefault("REDIS_HOST", "localhost");
-            if (reachable(envHost, 6379)) {
+            int localPort = 0;
+            for (int candidate : new int[] {envPort(), 28479, 6379}) {
+                if (reachable(envHost, candidate)) {
+                    localPort = candidate;
+                    break;
+                }
+            }
+            if (localPort > 0) {
                 host = envHost;
-                port = 6379;
+                port = localPort;
                 password = System.getenv().getOrDefault("REDIS_PASSWORD", "waf-dev-redis-password");
             } else if (dockerAvailable()) {
                 GenericContainer<?> redis = new GenericContainer<>("redis:7.4-alpine")
@@ -40,6 +47,14 @@ final class RedisTestSupport {
             }
         }
         return !host.isEmpty();
+    }
+
+    private static int envPort() {
+        try {
+            return Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "28479"));
+        } catch (NumberFormatException e) {
+            return 28479;
+        }
     }
 
     static void register(DynamicPropertyRegistry registry) {

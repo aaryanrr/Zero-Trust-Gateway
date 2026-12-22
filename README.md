@@ -25,23 +25,23 @@ For the whole stack in containers, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 cp .env.example .env                 # then change the passwords
 docker compose up -d redis postgres  # only the infrastructure (loopback only)
 
-./gradlew :test-app:bootRun          # vulnerable backend on 127.0.0.1:8080
-./gradlew :gateway:bootRun           # WAF on :9090
-./gradlew :admin:bootRun             # admin on 127.0.0.1:9091
+./gradlew :test-app:bootRun          # vulnerable backend on 127.0.0.1:28480
+./gradlew :gateway:bootRun           # WAF on :28490
+./gradlew :admin:bootRun             # admin on 127.0.0.1:28491
 ```
 
 The apps read the same variables as `.env` from the environment, with defaults that match a
 local setup. If you changed the passwords, export them before `bootRun`, for example
-`set -a; source .env; set +a; export WAF_UPSTREAM_URI=http://localhost:8080` (the `.env` value
+`set -a; source .env; set +a; export WAF_UPSTREAM_URI=http://localhost:28480` (the `.env` value
 is the Docker service name).
 
 Try it:
 
 ```bash
-curl -i 'http://localhost:9090/api/v1/supplements?search=whey'
-curl -i -X POST http://localhost:9090/api/v1/auth/login \
+curl -i 'http://localhost:28490/api/v1/supplements?search=whey'
+curl -i -X POST http://localhost:28490/api/v1/auth/login \
      -H 'Content-Type: application/json' -d '{"username":"admin","password":"password123"}'
-curl -s http://127.0.0.1:9190/actuator/health
+curl -s http://127.0.0.1:28590/actuator/health
 ```
 
 Verbose routing logs (TRACE prints headers, cookies included): `SPRING_PROFILES_ACTIVE=dev`.
@@ -50,16 +50,16 @@ Verbose routing logs (TRACE prints headers, cookies included): `SPRING_PROFILES_
 
 | Variable              | Default                | Meaning                                         |
 |-----------------------|------------------------|-------------------------------------------------|
-| `WAF_UPSTREAM_URI`    | `http://localhost:8080`| Backend that receives requests which pass       |
+| `WAF_UPSTREAM_URI`    | `http://localhost:28480`| Backend that receives requests which pass       |
 | `WAF_MODE`            | `DETECT`               | `OFF`, `DETECT` (log only) or `BLOCK`           |
 | `WAF_PARANOIA_LEVEL`  | `1`                    | 1 (fewest false positives) to 4 (strictest)     |
 | `WAF_ANOMALY_THRESHOLD` | `5`                  | Total rule score at which a request is an attack |
 | `WAF_MAX_BODY_BYTES`  | `1048576`              | Largest body inspected; bigger bodies get 413   |
 | `WAF_EVENTS_REDIS_ENABLED` | `true`            | Send security events to the `waf:events` Redis stream |
 | `WAF_TRUSTED_PROXIES` | `127.0.0.1,::1`        | Peers allowed to set the client IP via `X-Forwarded-For` |
-| `WAF_PORT`            | `9090`                 | Gateway port                                    |
-| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / dev password | Redis |
-| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `localhost` / `5432` / `waf` / `waf` / dev password | PostgreSQL (admin only) |
+| `WAF_PORT`            | `28490`                 | Gateway port                                    |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `28479` / dev password | Redis |
+| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `localhost` / `28432` / `waf` / `waf` / dev password | PostgreSQL (admin only) |
 
 Per-route modes, protocol limits, exclusions and your own rule files are set in
 `gateway/src/main/resources/application.yml` under `waf:` (each setting is commented there).
@@ -257,7 +257,7 @@ ADMIN_PUBLIC_URL=https://waf-admin.example.com   # linked from the message
 
 ## Admin panel (control plane)
 
-The admin service (`admin`, port 9091 on `127.0.0.1`) stores configuration and events in
+The admin service (`admin`, port 28491 on `127.0.0.1`) stores configuration and events in
 PostgreSQL and pushes the live config to every gateway through Redis. Put your nginx in front of
 it to reach it from the internet (see `deploy/nginx` once Phase 6 lands).
 
@@ -311,7 +311,7 @@ A React + Vite single-page app in `admin-ui/`, packed into the admin jar by the 
 Light and dark themes follow the system setting. To work on the UI with live reload:
 
 ```bash
-cd admin-ui && npm install && npm run dev   # http://localhost:5173, API proxied to :9091
+cd admin-ui && npm install && npm run dev   # http://localhost:5173, API proxied to :28491
 ```
 
 ### API
@@ -345,7 +345,7 @@ Beyond the unit and integration tests:
 - [GoTestWAF](https://github.com/wallarm/gotestwaf) for independent detection numbers, command
   in `docs/BENCHMARKS.md`.
 
-Tests that need PostgreSQL or Redis use a local server if there is one (Redis on `localhost:6379`),
+Tests that need PostgreSQL or Redis use a local server if there is one (Redis on `localhost:28479` or `6379`, PostgreSQL on `28432` or `5432`),
 otherwise Testcontainers, and skip automatically when neither is available. Redis tests use
 database 15 (gateway) and 14 (admin) and clear them; admin tests use the PostgreSQL database
 `waf_test` and drop its contents.

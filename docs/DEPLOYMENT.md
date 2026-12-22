@@ -3,11 +3,11 @@
 The layout this guide sets up:
 
 ```
-Internet ──► nginx :443 ──► gateway  127.0.0.1:9090 ──► your backend
+Internet ──► nginx :443 ──► gateway  127.0.0.1:28490 ──► your backend
                │
-               └──────────► admin    127.0.0.1:9091   (panel + API)
+               └──────────► admin    127.0.0.1:28491   (panel + API)
                                    │
-                    Redis 127.0.0.1:6379 · PostgreSQL 127.0.0.1:5432
+                    Redis 127.0.0.1:28479 · PostgreSQL 127.0.0.1:28432
 ```
 
 Only nginx listens on a public interface. Everything else is published on `127.0.0.1`.
@@ -114,8 +114,8 @@ setting does not match where nginx connects from.
 | Task | How |
 |---|---|
 | Logs | `docker compose logs -f gateway admin` |
-| Health | `docker compose ps`; inside the containers `/actuator/health` on 9190 / 9191 (loopback only) |
-| Metrics | Prometheus format at `http://127.0.0.1:9190/actuator/prometheus` (from the host, add a port mapping or scrape from a sidecar) |
+| Health | `docker compose ps`; inside the containers `/actuator/health` on 28590 / 28591 (loopback only) |
+| Metrics | Prometheus format at `http://127.0.0.1:28590/actuator/prometheus` (from the host, add a port mapping or scrape from a sidecar) |
 | Back up | `docker compose exec postgres pg_dump -U waf waf > waf-$(date +%F).sql` (users, config history, audit log, events). Redis holds bans and counters and rebuilds itself |
 | Update | `git pull && docker compose up -d --build`. Database migrations run on start |
 | Lost TOTP device | Another admin uses **Users → Reset 2FA**. If you are the only admin: `docker compose exec postgres psql -U waf -c "update admin_user set totp_secret = null, totp_last_step = 0 where username = 'admin'"` |

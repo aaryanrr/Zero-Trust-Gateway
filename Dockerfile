@@ -46,21 +46,21 @@ FROM runtime AS gateway
 COPY --from=build --chown=waf:waf /out/gateway.jar /app/gateway.jar
 RUN mkdir -p /app/data/feeds
 VOLUME /app/data
-EXPOSE 9090
+EXPOSE 28490
 HEALTHCHECK --interval=15s --timeout=3s --start-period=40s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:9190/actuator/health || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:28590/actuator/health || exit 1
 ENTRYPOINT ["java", "-jar", "/app/gateway.jar"]
 
 FROM runtime AS admin
 COPY --from=build --chown=waf:waf /out/admin.jar /app/admin.jar
 RUN mkdir -p /app/data
 VOLUME /app/data
-EXPOSE 9091
+EXPOSE 28491
 HEALTHCHECK --interval=15s --timeout=3s --start-period=40s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:9191/actuator/health || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:28591/actuator/health || exit 1
 ENTRYPOINT ["java", "-jar", "/app/admin.jar"]
 
 FROM runtime AS test-app
 COPY --from=build --chown=waf:waf /out/test-app.jar /app/test-app.jar
-EXPOSE 8080
+EXPOSE 28480
 ENTRYPOINT ["java", "-jar", "/app/test-app.jar"]

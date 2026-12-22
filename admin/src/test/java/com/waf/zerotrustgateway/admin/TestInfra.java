@@ -33,12 +33,15 @@ final class TestInfra {
         if (available != null) {
             return available;
         }
-        boolean localPg = reachable("localhost", 5432);
-        boolean localRedis = reachable("localhost", 6379);
+        // The compose services' ports first (docker-compose.yml), then the standard ones.
+        int localPgPort = firstReachable(envPort("POSTGRES_PORT", 28432), 28432, 5432);
+        int localRedisPort = firstReachable(envPort("REDIS_PORT", 28479), 28479, 6379);
+        boolean localPg = localPgPort > 0;
+        boolean localRedis = localRedisPort > 0;
         boolean docker = dockerAvailable();
         if (localPg) {
             pgHost = "localhost";
-            pgPort = 5432;
+            pgPort = localPgPort;
             pgDb = System.getenv().getOrDefault("POSTGRES_TEST_DB", "waf_test");
             pgUser = System.getenv().getOrDefault("POSTGRES_USER", "waf");
             pgPassword = System.getenv().getOrDefault("POSTGRES_PASSWORD", "waf-dev-password");
@@ -62,7 +65,7 @@ final class TestInfra {
         }
         if (localRedis) {
             redisHost = "localhost";
-            redisPort = 6379;
+            redisPort = localRedisPort;
             redisPassword = System.getenv().getOrDefault("REDIS_PASSWORD", "waf-dev-redis-password");
         } else if (docker) {
             GenericContainer<?> redis = new GenericContainer<>("redis:7.4-alpine")
@@ -75,6 +78,23 @@ final class TestInfra {
         }
         available = localPg && localRedis;
         return available;
+    }
+
+    private static int envPort(String name, int fallback) {
+        try {
+            return Integer.parseInt(System.getenv().getOrDefault(name, String.valueOf(fallback)));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static int firstReachable(int... ports) {
+        for (int port : ports) {
+            if (reachable("localhost", port)) {
+                return port;
+            }
+        }
+        return 0;
     }
 
     static void register(DynamicPropertyRegistry registry) {

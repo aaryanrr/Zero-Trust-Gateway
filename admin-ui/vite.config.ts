@@ -8,7 +8,7 @@ export default defineConfig({
   build: { outDir: "dist", emptyOutDir: true, sourcemap: false, chunkSizeWarningLimit: 800 },
   server: {
     port: 5173,
-    proxy: { "/api": { target: "http://127.0.0.1:9091", changeOrigin: false } },
+    proxy: { "/api": { target: "http://127.0.0.1:28491", changeOrigin: false } },
   },
   test: { environment: "node" },
 } as never);

@@ -1,7 +1,7 @@
 # ==========================================================================
 # Zero Trust Gateway - data plane
 # Every value can be overridden with an environment variable, e.g.
-#   WAF_UPSTREAM_URI=http://backend:8080  WAF_MODE=BLOCK
+#   WAF_UPSTREAM_URI=http://backend:28480  WAF_MODE=BLOCK
 # ==========================================================================
 spring:
   application:
@@ -9,7 +9,7 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      port: ${REDIS_PORT:28479}
       password: ${REDIS_PASSWORD:waf-dev-redis-password}
   cloud:
     gateway:
@@ -24,7 +24,7 @@ spring:
           routes:
             - id: protected-api
               # Where traffic goes once it passes inspection
-              uri: ${WAF_UPSTREAM_URI:http://localhost:8080}
+              uri: ${WAF_UPSTREAM_URI:http://localhost:28480}
               predicates:
                 - Path=/api/v1/**
             # Everything else still goes through the WAF (so scanners hit honeypots, bans and
@@ -38,7 +38,7 @@ spring:
                 - SetStatus=404
 
 server:
-  port: ${WAF_PORT:9090}
+  port: ${WAF_PORT:28490}
   # Never let the framework rewrite the request from forwarded headers: the WAF decides what to trust.
   forward-headers-strategy: none
 
@@ -195,7 +195,7 @@ waf:
 # Actuator runs on its own port bound to loopback, so it is never reachable through the WAF port.
 management:
   server:
-    port: ${WAF_MANAGEMENT_PORT:9190}
+    port: ${WAF_MANAGEMENT_PORT:28590}
     address: 127.0.0.1
   endpoints:
     web:

@@ -1,8 +1,8 @@
 // Command loadtest measures throughput and latency of a URL with a fixed number of concurrent
 // clients, so the cost of the WAF can be compared with hitting the backend directly:
 //
-//	go run ./tools/loadtest -url http://127.0.0.1:8080/api/v1/supplements?name=zinc -c 32 -d 20s
-//	go run ./tools/loadtest -url http://127.0.0.1:9090/api/v1/supplements?name=zinc -c 32 -d 20s
+//	go run ./tools/loadtest -url http://127.0.0.1:28480/api/v1/supplements?name=zinc -c 32 -d 20s
+//	go run ./tools/loadtest -url http://127.0.0.1:28490/api/v1/supplements?name=zinc -c 32 -d 20s
 //
 // Use -body and -method for POST requests and -mix to rotate through a file of request lines
 // ("METHOD URL [BODY]"). Each request sends a distinct X-Forwarded-For when -spread is set, so

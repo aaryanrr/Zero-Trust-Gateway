@@ -10,25 +10,25 @@ spring:
       fail-on-null-for-primitives: false
       fail-on-unknown-properties: false
   r2dbc:
-    url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:waf}
+    url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:28432}/${POSTGRES_DB:waf}
     username: ${POSTGRES_USER:waf}
     password: ${POSTGRES_PASSWORD:waf-dev-password}
   # Flyway needs JDBC, so it gets its own connection settings. No JDBC DataSource is created.
   flyway:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:waf}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:28432}/${POSTGRES_DB:waf}
     user: ${POSTGRES_USER:waf}
     password: ${POSTGRES_PASSWORD:waf-dev-password}
     locations: classpath:db/migration
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      port: ${REDIS_PORT:28479}
       password: ${REDIS_PASSWORD:waf-dev-redis-password}
 
 server:
   # Loopback only. Publish it through nginx (TLS, and optionally an IP allowlist).
   address: ${ADMIN_ADDRESS:127.0.0.1}
-  port: ${ADMIN_PORT:9091}
+  port: ${ADMIN_PORT:28491}
   forward-headers-strategy: none
 
 admin:
@@ -59,7 +59,7 @@ admin:
 
 management:
   server:
-    port: ${ADMIN_MANAGEMENT_PORT:9191}
+    port: ${ADMIN_MANAGEMENT_PORT:28591}
     address: 127.0.0.1
   endpoints:
     web:
